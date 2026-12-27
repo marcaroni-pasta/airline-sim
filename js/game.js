@@ -162,7 +162,7 @@ const Sky = {
   },
   pose(dt) { // body and canopy
     const p = G.player, u = pilot.userData, T = performance.now() / 1000; pilot.rotation.order = 'YXZ'; Sky.tilt = lerp(Sky.tilt || 0, p.sky === 1 ? -1.25 : 0, 1 - Math.exp(-dt * 5)); pilot.rotation.x = Sky.tilt;
-    if (p.sky) { const w = Math.sin(T * 7) * .12; u.aL.rotation.x = u.aR.rotation.x = p.sky === 2 ? 3 : 0; u.aL.rotation.z = p.sky === 2 ? .15 : -1.9 + w; u.aR.rotation.z = p.sky === 2 ? -.15 : 1.9 - w; u.lL.rotation.x = p.sky === 2 ? Math.sin(T * 1.6) * .15 : -.4 + w; u.lR.rotation.x = p.sky === 2 ? -Math.sin(T * 1.6) * .15 : -.4 - w; } else u.aL.rotation.z = u.aR.rotation.z = 0;
+    if (p.sky) { const w = Math.sin(T * 7) * .12; u.sh.visible = false; u.kL.rotation.x = u.kR.rotation.x = p.sky === 2 ? -.25 : -.8; u.aL.rotation.x = u.aR.rotation.x = p.sky === 2 ? 3 : 0; u.aL.rotation.z = p.sky === 2 ? .15 : -1.9 + w; u.aR.rotation.z = p.sky === 2 ? -.15 : 1.9 - w; u.lL.rotation.x = p.sky === 2 ? Math.sin(T * 1.6) * .15 : -.4 + w; u.lR.rotation.x = p.sky === 2 ? -Math.sin(T * 1.6) * .15 : -.4 - w; } else u.aL.rotation.z = u.aR.rotation.z = 0;
     if (p.sky === 2) { if (!Sky.g || Sky.key !== S.c1 + S.c2) { if (Sky.g) disposeTree(Sky.g); Sky.build(); } Sky.fold = 1; const k = p.k; Sky.g.scale.set(.15 + .85 * k * k, .4 + .6 * Math.min(1, k * 1.6), .15 + .85 * k * k); Sky.g.position.copy(p.pos); Sky.g.position.y += 1.5; Sky.g.rotation.set(clamp(p.v.z * .02, -.25, .25), p.yaw, clamp(-p.v.x * .02, -.25, .25)); Sky.g.visible = true; }
     else if (Sky.g?.visible) { Sky.fold -= dt / 1.4; if (Sky.fold <= 0 || G.mode !== 'foot') Sky.g.visible = false; else { Sky.g.scale.y = Math.max(.03, Sky.fold); Sky.g.scale.x = Sky.g.scale.z = 1.15 - Sky.fold * .15; } }
   }

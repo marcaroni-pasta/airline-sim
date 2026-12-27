@@ -162,7 +162,7 @@ function buildSky() {
     }`
   })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   hemi = new THREE.HemisphereLight(0xffffff, 0x887766, 1); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(SET.quality > 1 ? 2048 : 1024); const s = sun.shadow.camera; { const r = SET.quality > 1 ? 170 : 110; s.left = s.bottom = -r; s.right = s.top = r; } s.near = 50; s.far = 900; sun.shadow.radius = SET.quality; sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
+  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(SET.quality > 1 ? 2048 : 1024); const s = sun.shadow.camera; { const r = SET.quality > 1 ? 170 : 110; s.left = s.bottom = -r; s.right = s.top = r; } s.near = 50; s.far = 900; sun.shadow.radius = SET.quality; sun.shadow.bias = -.00042; sun.shadow.normalBias = .12;
   scene.add(sun, sun.target);
   // clouds: camera-facing soft quads merged into one draw
   const P = [], C = [], n = 46, r = rng(5);
@@ -186,7 +186,7 @@ function buildSky() {
 }
 
 /* ---------- airports and cities ---------- */
-Gfx.init(); MAT.win = Gfx.wall(); MAT.part = Gfx.ground(); MAT.land = Gfx.land(); MAT.shiny = Gfx.shiny(); Gfx.plain(MAT.flat); Gfx.skin(MAT.plane); Gfx.skin(MAT.glass, 1);
+Gfx.init(); MAT.win = Gfx.wall(); MAT.part = Gfx.ground(); MAT.land = Gfx.land(); MAT.shiny = Gfx.shiny(); MAT.body = Gfx.body(); Gfx.plain(MAT.flat); Gfx.skin(MAT.plane); Gfx.skin(MAT.glass, 1);
 MAT.lamp = new THREE.MeshLambertMaterial({ color: 0xfff2cc, emissive: 0xffe0a0, emissiveIntensity: 0 });
 
 /* City: a list of blocks. Each block owns vertex ranges in two merged meshes, so it can vanish on its own. */
@@ -195,7 +195,7 @@ class City {
   put(shape, w, h, d, col, x, y, z, win) {
     const b = { x, y, z, w, h, d, col, id: this.id, on: true };
     this.solid.lay = this.lay ?? (shape === 'roof' ? 12 : shape === 'cyl' || shape === 'tank' ? 10 : 9);
-    if (win) { const st = Gfx.STY[win] || Gfx.STY[this.style || 'render'], u = Math.floor(hash2(this.id, 5) * 4), v = Math.max(0, Math.round((y - (this.y0 ?? y)) / st[2])); b.w0 = this.win.walls(w, h, d, col, x, y, z, st, u, v, this.y0 === undefined || y - this.y0 < 1 ? .62 : 1); this.solid.lay = Xmas.on ? 5 : 12; b.s0 = this.solid.add(GEO.caps, Xmas.on ? 0xe4ecf1 : 0x8b8881, x, y + h / 2, z, 0, 0, 0, w, h, d); }
+    if (win) { const st = Gfx.STY[win] || Gfx.STY[this.style || 'render'], u = Math.floor(hash2(this.id, 5) * 4), v = Math.max(0, Math.round((y - (this.y0 ?? y)) / st[2])) + (/^shop/.test(win) && hash2(this.id, 9) < .5 ? 1 : 0); b.w0 = this.win.walls(w, h, d, col, x, y, z, st, u, v, this.y0 === undefined || y - this.y0 < 1 ? .62 : 1); this.solid.lay = Xmas.on ? 5 : 12; b.s0 = this.solid.add(GEO.caps, Xmas.on ? 0xe4ecf1 : 0x8b8881, x, y + h / 2, z, 0, 0, 0, w, h, d); }
     else if (shape === 'box') b.s0 = this.solid.box(w, h, d, col, x, y + h / 2, z);
     else if (shape === 'cyl') b.s0 = this.solid.add(GEO.cyl, col, x, y + h / 2, z, 0, 0, 0, w / 2, h, d / 2);
     else if (shape === 'tank') b.s0 = this.solid.add(GEO.cyl, col, x, y + h / 2, z, 0, 0, Math.PI / 2, h / 2, w, d / 2);

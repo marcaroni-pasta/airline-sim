@@ -44,7 +44,7 @@ deck(x, z, y) {
   },
   /* the drawn road for one island, built when somebody comes near */
   mesh(isl) {
-    const R = Roads.get(isl), I = ISLANDS[isl], pos = new Nums(), col = new Nums(), ly = new Nums(), c = new THREE.Color(), icy = I.theme === 'frost', road = icy ? 0x6c7780 : I.theme === 'coral' ? 0x8b7f66 : 0x474c51, walk = icy ? 0xdfe9ef : 0x9a978c, b = new Bag(), quad = (P, hex) => { c.set(hex); const l = hex === road ? (I.theme === 'coral' ? 6 : 0) : hex === walk ? 6 : 13; for (const i of [0, 1, 2, 2, 1, 3]) { pos.push(P[i][0] - I.x, P[i][1], P[i][2] - I.z); col.push(c.r, c.g, c.b); ly.push(l); } };
+    const R = Roads.get(isl), I = ISLANDS[isl], pos = new Nums(), col = new Nums(), ly = new Nums(), c = new THREE.Color(), icy = I.theme === 'frost', road = icy ? 0x6c7780 : I.theme === 'coral' ? 0x8b7f66 : 0x666661, walk = icy ? 0xdfe9ef : 0x8b8371, b = new Bag(), quad = (P, hex) => { c.set(hex); const l = hex === road ? (I.theme === 'coral' ? 6 : 0) : hex === walk ? 6 : 13; for (const i of [0, 1, 2, 2, 1, 3]) { pos.push(P[i][0] - I.x, P[i][1], P[i][2] - I.z); col.push(c.r, c.g, c.b); ly.push(l); } };
     const at = (p, o, up) => { const x = p[0] - p[5] * o, z = p[2] + p[4] * o; return [x, Math.max(p[3] ? p[1] : -1, Roads.ground(x, z)) + up, z]; }, taken = new Set();
     /* a piece of road, cut smaller where a ridge of the hill would poke through it */
     const lay = (a, b, d, e, up, hex, n) => {
@@ -53,13 +53,33 @@ deck(x, z, y) {
       lay(a, b, ad, be, up, hex, n + 1); lay(ad, be, d, e, up, hex, n + 1);
     };
     R.paths.forEach((path, j) => { for (let i = 1; i < path.length; i++) {
-      const p = path[i - 1], q = path[i], hi = p[3] && q[3], up = .2 + j * .004, B = [-4.4, -3.5, 0, 3.5, 4.4]; for (let k = 0; k < 4; k++) lay(at(p, B[k], up), at(p, B[k + 1], up), at(q, B[k], up), at(q, B[k + 1], up), up, k === 0 || k === 3 ? walk : road, 0);
+      const p = path[i - 1], q = path[i], hi = p[3] && q[3], up = .2 + j * .004, B = [-4.15, -3.95, 0, 3.95, 4.15]; for (let k = p[3] || q[3] ? 0 : 1; k < (p[3] || q[3] ? 4 : 3); k++) lay(at(p, B[k], up), at(p, B[k + 1], up), at(q, B[k], up), at(q, B[k + 1], up), up, k === 0 || k === 3 ? walk : road, 0);
       if (i % 3 === 1) lay(at(p, -.12, up + .05), at(p, .12, up + .05), at(q, -.12, up + .05), at(q, .12, up + .05), up + .05, 0xf2e9c8, 0);
       if (hi) { const gx = (p[0] + q[0]) / 2, gz = (p[2] + q[2]) / 2, t = Roads.ground(gx, gz), y = (p[1] + q[1]) / 2, yaw = Math.atan2(-(q[0] - p[0]), -(q[2] - p[2])), L = Math.hypot(q[0] - p[0], q[2] - p[2]) + .5, pt = Math.atan2(q[1] - p[1], L); b.add(GEO.box, 0xb9bdbb, gx - I.x, y - .4, gz - I.z, pt, yaw, 0, 9.4, .9, L); for (const s of [-1, 1]) { const ox = -p[5] * s * 4.5, oz = p[4] * s * 4.5; b.add(GEO.box, 0xe8ebea, gx - I.x + ox, y + .95, gz - I.z + oz, pt, yaw, 0, .18, .16, L); if (i % 2) b.add(GEO.box, 0xe8ebea, p[0] - I.x + ox, p[1] + .55, p[2] - I.z + oz, 0, yaw, 0, .16, .95, .16); } if (i % 5 === 2 && y - t > 1.6) for (const s of [-1, 1]) b.add(GEO.cyl6, 0xa2a7a6, gx - I.x - p[5] * s * 3, (y - .8 + Math.max(t, -14)) / 2, gz - I.z + p[4] * s * 3, 0, 0, 0, .7, y - .8 - Math.max(t, -14), .7); }
     } });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', f32(pos, 3)); g.setAttribute('color', f32(col, 3)); g.setAttribute('lay', f32(ly, 1)); g.computeVertexNormals(); { const N = g.attributes.normal.array; for (let i = 0; i < N.length; i += 3) if (N[i + 1] < 0) { N[i] *= -1; N[i + 1] *= -1; N[i + 2] *= -1; } } slim(g); const m = new THREE.Mesh(g, MAT.street ||= Gfx.ground({ mat: { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } })), G2 = new THREE.Group(); m.receiveShadow = true; G2.add(m); if (b.count) G2.add(b.mesh(MAT.flat)); G2.position.set(I.x, 0, I.z); G2.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(G2); R.g = G2; return G2;
   },
+  /* small maps that say how far away the nearest road, farm track and house is: one of the whole island, and a finer one round the player. The land shader uses them for grass verges, worn edges and fields that stop at the road */
+  fill(m, list, x0, z0, w, h, n) {
+    const D = m.D ||= new Uint8Array(n * n * 4), sx = w / n, sz = h / n, far = 62; D.fill(255); for (const [ch, ax, az, bx, bz, r] of list) {
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - far - x0) / sx)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + far - x0) / sx)), j0 = Math.max(0, Math.floor((Math.min(az, bz) - far - z0) / sz)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, bz) + far - z0) / sz)); if (i1 < i0 || j1 < j0) continue; const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const x = x0 + (i + .5) * sx - ax, z = z0 + (j + .5) * sz - az, t = clamp((x * dx + z * dz) / L, 0, 1), px = x - dx * t, pz = z - dz * t, d = clamp((Math.sqrt(px * px + pz * pz) - r + 8) * 255 / 64, 0, 255), k = (j * n + i) * 4 + ch; if (d < D[k]) D[k] = d; }
+    }
+    if (!m.t) { m.t = new THREE.DataTexture(D, n, n, THREE.RGBAFormat); m.t.minFilter = m.t.magFilter = THREE.LinearFilter; } m.t.needsUpdate = true; m.b.value.set(x0, z0, 1 / w, 1 / h); m.v.value = m.t;
+  },
+  segs(isl) {
+    const R = Roads.L[isl], P = Burbs.L[isl], o = [], run = (ch, p, r, step, x, z) => { for (let i = 0; i < p.length - 1; i += step) { const a = p[i], b = p[Math.min(p.length - 1, i + step)]; o.push([ch, a[x], a[z], b[x], b[z], r]); } };
+    for (const p of R.paths) { let q = []; for (const v of p) { if (v[3]) { if (q.length > 1) run(0, q, 4, 3, 0, 2); q = []; } else q.push(v); } if (q.length > 1) run(0, q, 4, 3, 0, 2); }
+    for (const l of P.lanes) run(0, l.pts, l.gen ? 2.8 : 3.5, 1, 0, 1);
+    for (const p of P.plots) { o.push([2, p.x, p.z, p.x, p.z, p.r * .8]); if (p.k !== 'farm') continue; let b = null, bd = 420; for (const q of R.paths) for (let i = 0; i < q.length; i += 3) { const v = q[i], d = Math.hypot(v[0] - p.x, v[2] - p.z); if (!v[3] && d < bd) { bd = d; b = v; } } if (!b) continue; /* the way to a farm: a gentle bend to the nearest road */ const mx = (p.x + b[0]) / 2 + (b[2] - p.z) * .09, mz = (p.z + b[2]) / 2 - (b[0] - p.x) * .09; let a = [p.x, p.z]; for (let i = 1; i <= 8; i++) { const t = i / 8, u = 1 - t, q = [u * u * p.x + 2 * u * t * mx + t * t * b[0], u * u * p.z + 2 * u * t * mz + t * t * b[2]]; if (terrainY(q[0], q[1]) < 3) break; o.push([1, a[0], a[1], q[0], q[1], 1.5]); a = q; } }
+    return o;
+  },
+  far: { v: Gfx.U.gRd, b: Gfx.U.gRb }, close: { v: Gfx.U.gRn, b: Gfx.U.gRc },
+  field(isl, f) {
+    const T = W.islands[isl], S = Roads.L[isl].segs ||= Roads.segs(isl), n = LITE ? 512 : 1024, w = LITE ? 2400 : 3600; if (Roads.fd !== isl) { Roads.fd = isl; Roads.fc = null; return Roads.fill(Roads.far, S, T.x0, T.z0, T.nx * T.c, T.nz * T.c, n); }
+    const c = Roads.fc; if (c && Math.hypot(c.x - f.x, c.z - f.z) < w * .22 || f.y > 900) return false; Roads.fc = { x: f.x, z: f.z }; Roads.fill(Roads.close, S, f.x - w / 2, f.z - w / 2, w, w, n);
+  },
   stream(f) { // called now and then: roads and sights come and go with the island
-    for (let i = 0; i < ISLANDS.length; i++) { const I = ISLANDS[i], d = Math.hypot(I.x - f.x, I.z - f.z) - (I.cell ? 9000 : 4500); if (d < 3500 && W.islands[i]) { if (!Roads.L[i]?.g) { Roads.mesh(i); return; } if (!Sights.built[i]) { Sights.build(i); return; } if (!Burbs.L[i]) { Burbs.plan(i); return; } if (!Burbs.L[i].g) { Burbs.mesh(i); return; } } else if (d > 7000) { const R = Roads.L[i]; if (R?.g) { disposeTree(R.g); R.g = null; } Sights.drop(i); Burbs.drop(i); } }
+    for (let i = 0; i < ISLANDS.length; i++) { const I = ISLANDS[i], d = Math.hypot(I.x - f.x, I.z - f.z) - (I.cell ? 9000 : 4500); if (d < 3500 && W.islands[i]) { if (!Roads.L[i]?.g) { Roads.mesh(i); return; } if (!Sights.built[i]) { Sights.build(i); return; } if (!Burbs.L[i]) { Burbs.plan(i); return; } if (!Burbs.L[i].g) { Burbs.mesh(i); return; } if (nearestAirport(f.x, f.z).a.isl === i && Roads.field(i, f) !== false) return; } else if (d > 7000) { const R = Roads.L[i]; if (R?.g) { disposeTree(R.g); R.g = null; } Sights.drop(i); Burbs.drop(i); } }
   }
 };

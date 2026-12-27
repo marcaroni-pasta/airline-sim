@@ -75,10 +75,10 @@ const LESSONS = [
     ['Explore', 'Get a car, drive for money, find cool places, see your badges and take photos.'],
     ['More', 'If you are stuck, tap "I am stuck" twice and you go home. Landing challenges, emergencies, your last landing, the save code for another device and the main menu are here too. Settings is at the top right of the tablet.'],
     ['Real life', 'Airline pilots carry a tablet too. It is called an electronic flight bag, and it replaced a case with about 18 kilograms of paper maps and manuals.']] },
-  { k: 'land', g: 'For fun', n: 'Cities and land', d: 'What you can see from the air, and how pilots use it.', v: 89, secs: () => [
-    ['Big cities', 'The main airports have real city blocks with shops, flats, offices, parks and parked cars. Every region builds in its own way. Drive or walk in to look around.'],
+  { k: 'land', g: 'For fun', n: 'Cities and land', d: 'What you can see from the air, and how pilots use it.', v: 90, secs: () => [
+    ['Big cities', 'The main airports have real city blocks with shops, flats, offices, parks and parked cars. Every region builds in its own way. Drive or walk in and look through the shop windows.'],
     ['Around the city', 'A city thins out as you leave it: tall blocks, then rows of houses, then homes with gardens. Shops and warehouses stand along the main roads. Further out you find villages with a church, and farms. The map shows the small streets as thin lines.'],
-    ['Flying over houses', 'Real pilots stay well above homes, because of the noise and so there is always room to glide to an open field if an engine stops. Before you fly over a town, pick a field you could reach.'],
+    ['Flying over houses', 'Real pilots stay well above homes, because of the noise and so there is always room to glide to an open field if an engine stops. Before you fly over a town, pick a field you could reach. A good one is long, flat and near a farm track, away from hedges and wires. Land along the crop rows, not across them: the wheels roll much smoother.'],
     ['Woods, farms and water', 'Below you are forests, fields with hedges, lagoons and small islands. The desert has dunes and flat-topped rocks, and the jungle has tall towers of stone.'],
     ['Finding your way', 'Pilots call it pilotage: compare what is outside with the map. A lake, a coast or a town beside a runway tells you where you are, even when a screen fails.'],
     ['Watch the ground', 'Hills and ridges can rise faster than a small plane climbs. The land beside each runway is clear, but look at the map before you fly low anywhere else.'],

@@ -1,22 +1,19 @@
 'use strict';
 /* Life on the islands: people on the pavements, cars on the country roads, and paid jobs by car. */
 const Folk = {
-  sets: new Map(), OFF: 5.05, geo: null,
-  /* six small shapes, drawn once each for everybody at an airport */
-  shapes() {
-    if (Folk.geo) return Folk.geo; const { ball, tube, blob } = Riders, mk = f => { const b = new Bag(); f((g, c, x, y, z, sx, sy, sz) => b.add(g, c, x, y, z, 0, 0, 0, sx, sy, sz)); return b.geo(); }, P = 0xffffff;
-    return Folk.geo = {
-      top: mk(a => { a(tube, P, 0, 1.16, 0, .165, .46, .11); a(blob, P, 0, 1.36, 0, .2, .12, .112); a(blob, 0x2c343c, 0, .93, 0, .165, .13, .12); }),
-      head: mk(a => { a(ball, P, 0, 1.62, 0, .1, .135, .118); a(tube, P, 0, 1.47, 0, .05, .12, .05); a(blob, 0x2a211a, 0, 1.68, .03, .112, .12, .115); for (const m of [-1, 1]) a(blob, 0x15181a, m * .04, 1.635, -.108, .014, .014, .012); }),
-      leg: mk(a => { a(tube, P, 0, -.4, 0, .072, .8, .075); a(blob, 0x15171a, 0, -.81, -.045, .055, .05, .125); }), arm: mk(a => { a(tube, P, 0, -.24, 0, .046, .5, .048); })
-    };
+  sets: new Map(), OFF: 5.05, geo: null, // geo: [warm lands, cold lands]
+  /* the same people as everywhere else, in fewer triangles: each part is drawn once for everybody at an airport. White parts take a colour for each person */
+  shapes(cold) {
+    const K = cold ? 1 : 0; if ((Folk.geo ||= [])[K]) return Folk.geo[K]; const d = Shape.D, P = 0xffffff, mk = (f, skin) => { const b = new Mold(); f(b); if (skin !== undefined) b.i = b.i.filter((v, k) => (b.u[b.i[k - k % 3] * 2] === 1) === skin); return Shape.geo(b); }, move = (f, x, y, z, k = 1) => b => { const n = b.count; f(b); for (let i = n; i < b.count; i++) { b.p[i * 3] = b.p[i * 3] * k + x; b.p[i * 3 + 1] = b.p[i * 3 + 1] * k + y; b.p[i * 3 + 2] = b.p[i * 3 + 2] * k + z; } }; Shape.D = LITE ? .36 : .6;
+    const A = Shape.parts({ skin: P, hair: 0x4a3222, shirt: P, legs: P, kind: 'polo', bare: !cold, hips: 0, stubble: .15 }), B = Shape.parts({ skin: P, hair: 0x6b4528, shirt: P, legs: P, kind: 'tee', hips: 0, fem: 1, style: 'long' });
+    Folk.geo[K] = { top: mk(move(A.body, 0, .84, 0)), topF: mk(move(B.body, 0, .84, 0)), hips: mk(move(A.hips, 0, .84, 0)), head: mk(move(A.head, 0, 1.455, 0, 1.07)), headF: mk(move(B.head, 0, 1.455, 0, 1.07)), leg: mk(A.thigh(1)), shin: mk(A.shin(1)), arm: mk(A.arm(1), false), armL: mk(A.arm(-1), false), hand: mk(A.arm(1), true), handL: mk(A.arm(-1), true) }; Shape.D = d; return Folk.geo[K];
   },
   SHIRT: [0xd6483c, 0x2f78c4, 0xf2c14a, 0x3f9b6c, 0xf4f2ea, 0x8a5fb0, 0xf08a4a, 0x59a7b8, 0x35424e, 0xe58bb0], PANTS: [0x2d343c, 0x39506b, 0x6a5a48, 0xc9b48c, 0x4a4f55],
   build(A) {
-    const T = A.streets, C = A.cars, R = rng(A.a.i * 131 + 9), list = []; Folk.sets.set(A.a.i, null); if (!T || !C || !C.edges.length) return; const cold = ISLANDS[A.a.isl].theme === 'frost' || Xmas.on, n = clamp(Math.round(C.edges.length * .55), 8, [16, 26, 34][SET.quality] || 26), mesh = (g, k) => { const m = new THREE.InstancedMesh(g, MAT.flat, k); m.frustumCulled = false; m.userData.keepGeo = 1; return m; };
-    for (let i = 0; i < n; i++) { const e = C.edges[Math.floor(R() * C.edges.length)]; list.push({ e, s: R() < .5 ? 1 : -1, u: 9 + R() * Math.max(1, e.L - 18), v: 1.1 + R() * .6, top: 1.1 + R() * .6, ph: R() * 6, x: 0, y: 0, z: 0, yaw: 0, px: 0, pz: 0, h: PEOPLE * (.93 + R() * .13), i, skin: SKINS[Math.floor(R() * 5)], shirt: cold ? [0x9c3b34, 0x2d4f78, 0x3d5c49, 0xc98a2e][i % 4] : Folk.SHIRT[Math.floor(R() * 10)], pants: Folk.PANTS[Math.floor(R() * 5)] }); }
-    const G4 = Folk.shapes(), g = new THREE.Group(), F = { A, g, list, top: mesh(G4.top, n), head: mesh(G4.head, n), leg: mesh(G4.leg, n * 2), arm: mesh(G4.arm, n * 2) }, c = new THREE.Color(); F.top.castShadow = F.leg.castShadow = true;
-    list.forEach((p, i) => { F.top.setColorAt(i, c.set(p.shirt)); F.head.setColorAt(i, c.set(p.skin)); for (const k of [0, 1]) { F.leg.setColorAt(i * 2 + k, c.set(p.pants)); F.arm.setColorAt(i * 2 + k, c.set(p.shirt)); } }); g.add(F.top, F.head, F.leg, F.arm); A.g.add(g); Folk.sets.set(A.a.i, F);
+    const T = A.streets, C = A.cars, R = rng(A.a.i * 131 + 9), list = []; Folk.sets.set(A.a.i, null); if (!T || !C || !C.edges.length) return; const cold = ISLANDS[A.a.isl].theme === 'frost' || Xmas.on, n = clamp(Math.round(C.edges.length * .55), 8, [16, 26, 34][SET.quality] || 26), mesh = (g, k) => { const m = new THREE.InstancedMesh(g, MAT.body, k); m.frustumCulled = false; m.userData.keepGeo = 1; m.receiveShadow = true; return m; };
+    for (let i = 0; i < n; i++) { const e = C.edges[Math.floor(R() * C.edges.length)]; list.push({ e, s: R() < .5 ? 1 : -1, u: 9 + R() * Math.max(1, e.L - 18), v: 1.1 + R() * .6, top: 1.1 + R() * .6, ph: R() * 6, x: 0, y: 0, z: 0, yaw: 0, px: 0, pz: 0, h: PEOPLE * (.93 + R() * .13), i, skin: SKINS[Math.floor(R() * 5)], shirt: cold ? [0x9c3b34, 0x2d4f78, 0x3d5c49, 0xc98a2e][i % 4] : Folk.SHIRT[Math.floor(R() * 10)], pants: Folk.PANTS[Math.floor(R() * 5)], fem: i % 5 > 2 }); }
+    const G4 = Folk.shapes(cold), g = new THREE.Group(), nf = list.filter(p => p.fem).length, F = { A, g, list, top: mesh(G4.top, n - nf), topF: mesh(G4.topF, nf), head: mesh(G4.head, n - nf), headF: mesh(G4.headF, nf), hips: mesh(G4.hips, n), leg: mesh(G4.leg, n * 2), shin: mesh(G4.shin, n * 2), arm: mesh(G4.arm, n), armL: mesh(G4.armL, n), hand: mesh(G4.hand, n), handL: mesh(G4.handL, n) }, c = new THREE.Color(); F.top.castShadow = F.topF.castShadow = F.leg.castShadow = F.shin.castShadow = true;
+    let im = 0, ii = 0; list.forEach((p, i) => { p.j = p.fem ? ii++ : im++; const top = p.fem ? F.topF : F.top, head = p.fem ? F.headF : F.head; top.setColorAt(p.j, c.set(p.shirt)); head.setColorAt(p.j, c.set(p.skin)); F.hips.setColorAt(i, c.set(p.pants)); for (const k of [0, 1]) { F.leg.setColorAt(i * 2 + k, c); F.shin.setColorAt(i * 2 + k, c); } F.arm.setColorAt(i, c.set(p.shirt)); F.armL.setColorAt(i, c); F.hand.setColorAt(i, c.set(p.skin)); F.handL.setColorAt(i, c); }); CARS.under(); F.sh = new THREE.InstancedMesh(CARS.shadeGeo, CARS.shadeMat, n); F.sh.frustumCulled = false; F.sh.userData.keepGeo = 1; F.sh.renderOrder = 1; g.add(F.top, F.topF, F.head, F.headF, F.hips, F.leg, F.shin, F.arm, F.armL, F.hand, F.handL, F.sh); A.g.add(g); Folk.sets.set(A.a.i, F);
   },
   /* at a corner: carry on round it, or turn back */
   turn(p, C) {
@@ -24,16 +21,16 @@ const Folk = {
     p.s = -(e.dx * -n.dz + e.dz * n.dx) > 0 ? 1 : -1; p.u = e.L - p.u; p.e = n;
   },
   step(F, dt) {
-    const { A, list } = F, a = A.a, sl = a.slope || 0, foot = G.mode === 'foot' && !G.player.sky, L = toLocal(a, G.player.pos.x, G.player.pos.z, Folk.l ||= V3()), px = L.x, pz = L.z, car = G.car, sp = car ? Math.abs(car.v) : 0, M = Folk.m ||= new THREE.Matrix4(), B = Folk.b ||= new THREE.Matrix4(), Q = Folk.q ||= new THREE.Quaternion(), E = Folk.e ||= new THREE.Euler(0, 0, 0, 'YXZ'), S1 = Folk.s1 ||= V3(), P1 = Folk.p1 ||= V3();
+    const { A, list } = F, a = A.a, sl = a.slope || 0, foot = G.mode === 'foot' && !G.player.sky, L = toLocal(a, G.player.pos.x, G.player.pos.z, Folk.l ||= V3()), px = L.x, pz = L.z, car = G.car, sp = car ? Math.abs(car.v) : 0, M = Folk.m ||= new THREE.Matrix4(), B = Folk.b ||= new THREE.Matrix4(), Q = Folk.q ||= new THREE.Quaternion(), E = Folk.e ||= new THREE.Euler(0, 0, 0, 'YXZ'), S1 = Folk.s1 ||= V3(), P1 = Folk.p1 ||= V3(), K2 = Folk.k2 ||= new THREE.Matrix4();
     list.forEach((p, i) => {
       const ex = p.x - px, ez = p.z - pz, d = foot ? Math.hypot(ex, ez) : 1e9, talk = !car && d < 2.6; let v = p.top;
       if (car && d < 9 + sp * .5 && sp > 2) { const k = Math.min(1, dt * 9); p.run = 1; const side = p.s * 3.2; p.jump = lerp(p.jump || 0, side, k); } else { p.jump = lerp(p.jump || 0, 0, Math.min(1, dt * 1.1)); p.run = 0; }
       if (talk) { v = 0; p.want = Math.atan2(ex, ez); } else p.want = null; p.v = lerp(p.v, v, 1 - Math.exp(-dt * 6)); p.u += p.v * dt; if (p.u > p.e.L - Folk.OFF) Folk.turn(p, A.cars);
       const e = p.e, o = Folk.OFF * p.s + p.jump, x = e.a.x + e.dx * p.u - e.dz * o, z = e.a.z + e.dz * p.u + e.dx * o, y = A.cars.gy(x, z); p.x = x; p.z = z; if (y !== null) p.y = y + .24; let w = (p.want ?? Math.atan2(-e.dx, -e.dz)) - p.yaw; w = Math.atan2(Math.sin(w), Math.cos(w)); p.yaw += w * (1 - Math.exp(-dt * 6)); p.ph += dt * (p.run ? 13 : p.v * 5.2);
-      E.set(0, p.yaw, 0); M.compose(P1.set(x, p.y + Math.abs(Math.cos(p.ph)) * .025 * p.v, z), Q.setFromEuler(E), S1.setScalar(p.h)); F.top.setMatrixAt(i, M); F.head.setMatrixAt(i, M); const sw = Math.sin(p.ph) * (p.run ? .9 : .42 * Math.min(1, p.v));
-      for (const k of [0, 1]) { const m = k ? 1 : -1; E.set(sw * m, 0, 0); B.compose(P1.set(m * .085, .86, 0), Q.setFromEuler(E), S1.setScalar(1)).premultiply(M); F.leg.setMatrixAt(i * 2 + k, B); E.set(p.wave > 0 && k ? 2.7 + Math.sin(p.ph * 3 + p.wave * 14) * .25 : -sw * m * .9, 0, m * .1); B.compose(P1.set(m * .215, 1.38, 0), Q.setFromEuler(E), S1.setScalar(1)).premultiply(M); F.arm.setMatrixAt(i * 2 + k, B); } if (p.wave > 0) p.wave -= dt;
+      E.set(0, p.yaw, 0); M.compose(P1.set(x, p.y + Math.abs(Math.cos(p.ph)) * .025 * p.v, z), Q.setFromEuler(E), S1.setScalar(p.h)); (p.fem ? F.topF : F.top).setMatrixAt(p.j, M); (p.fem ? F.headF : F.head).setMatrixAt(p.j, M); F.hips.setMatrixAt(i, M); B.compose(P1.set(0, .02, 0), Q.identity(), S1.set(.75, 1, .62)).premultiply(M); F.sh.setMatrixAt(i, B); const am = p.run ? 1 : Math.min(1, p.v), cs = Math.cos(p.ph), sw = Math.sin(p.ph) * (p.run ? .9 : .42 * Math.min(1, p.v));
+      for (const k of [0, 1]) { const m = k ? 1 : -1; E.set(sw * m, 0, 0); B.compose(P1.set(m * .088, .86, 0), Q.setFromEuler(E), S1.setScalar(1)).premultiply(M); F.leg.setMatrixAt(i * 2 + k, B); E.set(-(.1 + .95 * Math.max(0, cs * m)) * am, 0, 0); F.shin.setMatrixAt(i * 2 + k, K2.compose(P1.set(0, -.4, 0), Q.setFromEuler(E), S1.setScalar(1)).premultiply(B)); E.set(p.wave > 0 && k ? 2.7 + Math.sin(p.ph * 3 + p.wave * 14) * .25 : -sw * m * .9, 0, m * .075); B.compose(P1.set(m * .183, 1.385, 0), Q.setFromEuler(E), S1.setScalar(1)).premultiply(M); (k ? F.arm : F.armL).setMatrixAt(i, B); (k ? F.hand : F.handL).setMatrixAt(i, B); } if (p.wave > 0) p.wave -= dt;
     });
-    for (const k of ['top', 'head', 'leg', 'arm']) F[k].instanceMatrix.needsUpdate = true;
+    for (const k of ['top', 'topF', 'head', 'headF', 'hips', 'leg', 'shin', 'arm', 'armL', 'hand', 'handL', 'sh']) F[k].instanceMatrix.needsUpdate = true;
   },
   near() { // somebody close enough to talk to
     if (G.mode !== 'foot' || G.car || G.player.sky || G.carry) return null; const { a } = nearestAirport(G.player.pos.x, G.player.pos.z), F = Folk.sets.get(a.i); if (!F?.g.visible) return null; const l = toLocal(a, G.player.pos.x, G.player.pos.z, Folk.l2 ||= V3()); let b = null, bd = 2.4; for (const p of F.list) { const d = Math.hypot(p.x - l.x, p.z - l.z); if (d < bd) { bd = d; b = p; } } return b;
@@ -54,10 +51,10 @@ const Folk = {
 /* a few cars out on the country roads, always somewhere near the player */
 const Rural = {
   L: [], t: 0, LANE: 1.9,
-  drop(c) { c.g.removeFromParent(); c.m.geometry.dispose(); },
+  drop(c) { c.g.removeFromParent(); c.m.dispose(); },
   spawn(f, R) {
     const p = R.paths[Math.floor(Math.random() * R.paths.length)]; if (p.length < 30) return; const i = 4 + Math.floor(Math.random() * (p.length - 8)), q = p[i], d = Math.hypot(q[0] - f.x, q[2] - f.z); if (d < 190 || d > 480 || Rural.L.some(c => Math.hypot(c.x - q[0], c.z - q[2]) < 40)) return;
-    const kind = pick(['car', 'car', 'van', 'pickup', 'taxi', 'bus']), K = CAR_KIND[kind], geo = K.geo.clone(), C = geo.attributes.color, c = new THREE.Color(kind === 'taxi' ? 0xf7c21a : pick(CAR_PAINT)); for (let j = 0; j < C.count; j++) C.setXYZ(j, C.getX(j) * c.r, C.getY(j) * c.g, C.getZ(j) * c.b); const g = new THREE.Group(), m = new THREE.Mesh(geo, MAT.flat), l = new THREE.Mesh(K.lamp, MAT.glow), b = new THREE.Mesh(CARS.beamGeo, CARS.beamMat); l.userData.keepGeo = b.userData.keepGeo = 1; b.visible = false; m.castShadow = true; g.add(m, l, b); scene.add(g);
+    const kind = pick(['car', 'car', 'van', 'pickup', 'taxi', 'bus']), K = CAR_KIND[kind], g = new THREE.Group(), m = new THREE.InstancedMesh(K.geo, MAT.shiny, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, new THREE.Color(kind === 'taxi' ? 0xf7c21a : pick(CAR_PAINT))); m.frustumCulled = false; m.userData.keepGeo = 1; const l = new THREE.Mesh(K.lamp, MAT.glow), b = new THREE.Mesh(CARS.beamGeo, CARS.beamMat); l.userData.keepGeo = b.userData.keepGeo = 1; b.visible = false; m.castShadow = true; CARS.under(); const sh = new THREE.Mesh(CARS.shadeGeo, CARS.shadeMat); sh.userData.keepGeo = 1; sh.renderOrder = 1; sh.position.y = .03; sh.scale.set(K.w * 1.3, 1, K.l * 1.12); g.add(m, l, b, sh); scene.add(g);
     const v = { p, i, u: 0, d: Math.random() < .5 ? 1 : -1, v: 10, top: (kind === 'bus' ? 13 : 15) + Math.random() * 4, K, g, m, b, x: q[0], y: q[1], z: q[2], yaw: null }; Rural.L.push(v); Rural.move(v, 0);
   },
   move(c, dt) {
