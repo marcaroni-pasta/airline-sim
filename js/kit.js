@@ -1,17 +1,4 @@
 'use strict';
-/* A phone closes a page that uses too much memory, without a word to the game. So: phones and tablets run light, and a note says that the game is on the screen.
-   If the note is still there at the next start, the game was closed while someone was playing, and it comes back with lighter graphics. */
-const LITE = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 1;
-const Guard = {
-  K: 'airline-sim-v1-run', S: 'airline-sim-v1-set', was: false,
-  read(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, note(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
-  boot() {
-    const r = Guard.read(Guard.K), q = Guard.read(Guard.S); Guard.was = !!r.on && LITE;
-    if (LITE && (Guard.was || !q.lite)) { q.quality = Guard.was ? 0 : Math.min(q.quality ?? 0, 0); q.lite = 1; Guard.note(Guard.S, q); }
-    const on = v => Guard.note(Guard.K, { on: Guard.hold ? 1 : v }), see = () => on(document.hidden ? 0 : 1); see(); document.addEventListener('visibilitychange', see); addEventListener('pagehide', () => on(0)); addEventListener('pageshow', see);
-  }
-};
-Guard.boot();
 /* Small helpers: maths, seeded noise, and Bag, which merges coloured primitives into one mesh. */
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -23,48 +10,30 @@ const noise2 = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X
 const fbm = (x, y) => noise2(x, y) * .55 + noise2(x * 2.1 + 9, y * 2.1) * .28 + noise2(x * 4.3, y * 4.3 + 5) * .17;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
-/* a list of numbers that grows. It takes a quarter of the memory of a plain list, which matters on a phone while a whole city is being built */
-class Nums {
-  constructor() { this.a = new Float32Array(192); this.length = 0; }
-  push(...v) { const n = this.length + v.length; if (n > this.a.length) { const b = new Float32Array(Math.max(n, this.a.length * (this.a.length > 3e5 ? 1.5 : 2) | 0)); b.set(this.a.subarray(0, this.length)); this.a = b; } for (let i = 0; i < v.length; i++) this.a[this.length + i] = v[i]; return this.length = n; }
-  slice(a = 0, b = this.length) { return this.a.slice(a, Math.min(b, this.length)); }
-  get out() { return this.a.slice(0, this.length); }
-}
-/* the numbers of a big, finished model are needed only until the graphics chip has them */
-const FREE = new Float32Array(0), slim = (g, ...keep) => { g.computeBoundingSphere(); for (const k in g.attributes) if (!keep.includes(k)) g.attributes[k].onUpload(function () { this.array = FREE; }); return g; };
-const f32 = (a, n) => new THREE.BufferAttribute(a.out || new Float32Array(a), n);
-/* colours and directions in fewer bytes */
-const pack = g => { const N = g.attributes.normal.array, C = g.attributes.color.array, n = N.length / 3, a = new Int8Array(n * 4), c = new Uint16Array(n * 4).fill(65535); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { a[i * 4 + k] = Math.round(N[i * 3 + k] * 127); c[i * 4 + k] = Math.round(Math.min(1, C[i * 3 + k]) * 65535); } g.setAttribute('normal', new THREE.BufferAttribute(a, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(c, 4, true)); return g; };
 class Bag {
-  constructor(big) { const L = () => big ? new Nums() : []; this.big = big; this.p = L(); this.n = L(); this.c = L(); this.u = L(); this.l = L(); this.lay = 7; } // lay: which surface (Gfx.S) the next parts get
+  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
   get count() { return this.p.length / 3; }
   /* add a geometry at x,y,z with euler rotation and scale; returns the [start, end) vertex range */
   add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx, uv) {
     const g = geo.index ? geo.toNonIndexed() : geo;
-    if (this.auto) this.lay = Gfx.layOf(color); const m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V3(sx, sy, sz));
+    const m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V3(sx, sy, sz));
     const nm = new THREE.Matrix3().getNormalMatrix(m), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, v = V3(), c = new THREE.Color(color), s = this.count;
     const flip = sx * sy * sz < 0;
     for (let k = 0; k < P.count; k++) {
       const i = flip ? k - k % 3 + [0, 2, 1][k % 3] : k;
       v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
-      this.c.push(c.r, c.g, c.b); this.l.push(this.lay);
+      this.c.push(c.r, c.g, c.b);
       if (uv) this.u.push(uv[0] + U.getX(i) * uv[2], uv[1] + U.getY(i) * uv[3]); else this.u.push(.02, .02);
     }
-    return [s, this.count];
-  }
-  /* four walls with windows, in whole bays and floors. shade darkens the foot of the wall */
-  walls(w, h, d, color, x, y, z, st, u0 = 0, v0 = 0, shade = 1) {
-    this.s ||= this.big ? new Nums() : []; const [k, bw, fh, lay] = st, s = this.count, c = new THREE.Color(color), X = w / 2, Z = d / 2, nv = Math.max(1, Math.round(h / fh)), m = Gfx.M[Math.min(lay, 13)];
-    for (const [nx, nz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) { const L = nx ? d : w, nu = Math.max(1, Math.round(L / bw)), rx = nz, rz = -nx, P = [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]; for (const [a, b] of P) { this.p.push(x + nx * X + rx * a * X, y + b * h, z + nz * Z + rz * a * Z); this.n.push(nx, 0, nz); const q = b ? 1 : shade; this.c.push(c.r * q, c.g * q, c.b * q); this.u.push(u0 + (a + 1) / 2 * nu, v0 + b * nv); this.s.push(k, lay, m); } }
     return [s, this.count];
   }
   box(w, h, d, color, x, y, z, rx, ry, rz) { return this.add(GEO.box, color, x, y, z, rx, ry, rz, w, h, d); }
   cyl(r, h, color, x, y, z, rx, ry, rz) { return this.add(GEO.cyl, color, x, y, z, rx, ry, rz, r, h, r); }
   geo() {
-    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(a.out || new Float32Array(a), n);
-    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3)); if (!this.s && !this.lean) g.setAttribute('uv', f(this.u, 2));
-    if (this.keep) g.setAttribute('lay', f(this.l, 1)); if (this.s) { g.setAttribute('sty', f(this.s, 3)); g.setAttribute('uv0', f(this.u, 2)); } return g;
+    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
+    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3)); g.setAttribute('uv', f(this.u, 2));
+    return g;
   }
   mesh(mat, shadow = true) { const m = new THREE.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = shadow; return m; }
 }
@@ -95,14 +64,14 @@ const grain = (() => {
 })();
 const MAT = {
   flat: new THREE.MeshLambertMaterial({ vertexColors: true }),
-  plane: new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 90, specular: 0x20262c }),
-  glass: new THREE.MeshPhongMaterial({ color: 0x14283a, shininess: 200, specular: 0x667080, emissive: 0xffd98a, emissiveIntensity: 0 }),
+  plane: new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 60, specular: 0x445566 }),
+  glass: new THREE.MeshPhongMaterial({ color: 0x1d3a52, shininess: 140, specular: 0xffffff, emissive: 0xffd98a, emissiveIntensity: 0 }),
   canopy: new THREE.MeshPhongMaterial({ color: 0x4a7088, shininess: 160, specular: 0xffffff, transparent: true, opacity: .32, depthWrite: false }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true })
 };
 /* draw text on a canvas and return it as a texture */
 function textTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 function fitText(g, s, x, y, max, px, font = 'Saira Condensed, Arial Narrow, sans-serif', w = 800) { do { g.font = `${w} ${px}px ${font}`; px -= 2; } while (g.measureText(s).width > max && px > 8); g.fillText(s, x, y); }
-function disposeTree(o) { o.traverse(m => { if (m.isInstancedMesh) m.dispose(); if (m.geometry && !m.userData.keepGeo) m.geometry.dispose(); if (m.material && m.userData.ownMat) { m.material.map?.dispose(); m.material.dispose(); } }); o.removeFromParent(); }
+function disposeTree(o) { o.traverse(m => { if (m.geometry && !m.userData.keepGeo) m.geometry.dispose(); if (m.material && m.userData.ownMat) { m.material.map?.dispose(); m.material.dispose(); } }); o.removeFromParent(); }
 const luma = hex => { const c = new THREE.Color(hex); return .3 * c.r + .59 * c.g + .11 * c.b; };
 const inkOn = hex => luma(hex) > .32 ? '#10202c' : '#ffffff';
