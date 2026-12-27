@@ -103,7 +103,7 @@ function terrainY(x, z) {
   }
   return -32;
 }
-function nearestAirport(x, z) { let b = null, bd = 1e9; for (const a of AIRPORTS) { const d = Math.hypot(a.x - x, a.z - z); if (d < bd) { bd = d; b = a; } } return { a: b, d: bd }; }
+function nearestAirport(x, z) { let b = null, bd = 1e18; for (const a of AIRPORTS) { const u = a.x - x, w = a.z - z, d = u * u + w * w; if (d < bd) { bd = d; b = a; } } return { a: b, d: Math.sqrt(bd) }; }
 const APRON = { x0: 48, x1: 312, z: 225 };
 /* what is under a point: height, surface type and the airport it belongs to */
 function groundAt(x, z, out = {}) {
@@ -470,7 +470,7 @@ function updateWorld(dt, focus) {
   const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); Safe.run('surfaces', () => Gfx.tick()); Safe.run('sky light', () => HDR.tick(dt)); Safe.run('city', () => Metro.tick(dt)); MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
   Safe.run('airport lights', () => { for (const A of live.values()) {
     const lit = wxNow.vis < 3300 || W.lights > .3; A.lights.material.uniforms.op.value = Math.max(W.lights, wxNow.vis < 2000 ? .9 : .12); if (A.appr) { A.appr.material.uniforms.op.value = lit ? 1 : 0; A.appr.material.uniforms.far.value = wxNow.vis * 1.35; } A.pools.material.opacity = W.lights * .55; A.sock.rotation.set(clamp(.9 - sp * .09, 0, .9), Math.atan2(W.wind.x, W.wind.z) - A.a.rot, 0);
-    for (const p of A.papi) { toLocal(A.a, focus.x, focus.z, _l); const d = Math.abs(_l.z - p.z), deg = Math.atan2(focus.y - A.a.el - 2, d) * 57.3, c = p.pts.geometry.attributes.color; for (let k = 0; k < 4; k++) { const white = deg > 2.6 + k * 1.1; c.setXYZ(k, 1, white ? 1 : .08, white ? .95 : .05); } c.needsUpdate = true; }
+    for (const p of A.papi) { toLocal(A.a, focus.x, focus.z, _l); const d = Math.abs(_l.z - p.z), deg = Math.atan2(focus.y - A.a.el - 2, d) * 57.3, n = clamp(Math.ceil((deg - 2.6) / 1.1), 0, 4); if (p.n === n) continue; p.n = n; const c = p.pts.geometry.attributes.color; for (let k = 0; k < 4; k++) { const white = k < n; c.setXYZ(k, 1, white ? 1 : .08, white ? .95 : .05); } c.needsUpdate = true; }
   } });
 }
 const _v = V3(), _v2 = V3();

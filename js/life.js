@@ -41,7 +41,7 @@ const Folk = {
     Badge.add('hello'); SFX.tone(280 + p.i % 5 * 40, .07, .12, 'triangle', 340, 0); SFX.tone(330 + p.i % 5 * 40, .07, .12, 'triangle', 300, .11); Folk.say = { p, t, k: 5.5, a: nearestAirport(l.x, l.z).a };
   },
   bubble(dt) { // the words over somebody's head
-    const q = Folk.say, e = $('say'); if (!q) return; q.k -= dt; if (q.k <= 0 || UI.scr || G.mode !== 'foot') { Folk.say = null; e.hidden = true; return; } const v = toWorld(q.a, q.p.x, 0, q.p.z, Folk.v ||= V3()); v.y = q.a.el + (q.a.slope || 0) * q.p.z + q.p.y + 2.1; if (v.distanceTo(camera.position) > 40) { q.k = 0; return; } v.project(camera); if (v.z > 1) { e.hidden = true; return; } e.hidden = false; if (e.textContent !== q.t) e.textContent = q.t; const w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${clamp((v.x * .5 + .5) * innerWidth, w, innerWidth - w)}px,${Math.max(e.offsetHeight + 60, (-v.y * .5 + .5) * innerHeight)}px) translate(-50%,-100%)`;
+    const q = Folk.say, e = $('say'); if (!q) return; q.k -= dt; if (q.k <= 0 || UI.scr || G.mode !== 'foot') { Folk.say = null; e.hidden = true; return; } const v = toWorld(q.a, q.p.x, 0, q.p.z, Folk.v ||= V3()); v.y = q.a.el + (q.a.slope || 0) * q.p.z + q.p.y + 2.1; if (v.distanceTo(camera.position) > 40) { q.k = 0; return; } v.project(camera); if (v.z > 1) { e.hidden = true; return; } e.hidden = false; if (e.textContent !== q.t) e.textContent = q.t; const w = e.offsetWidth / 2 + 8; e.style.transform = `translate(${clamp((v.x * .5 + .5) * Fit.w, w, Fit.w - w)}px,${Math.max(e.offsetHeight + 60, (-v.y * .5 + .5) * Fit.h)}px) translate(-50%,-100%)`;
   },
   update(dt) {
     const f = G.focus; for (const [i, F] of Folk.sets) if (!live.has(i) || F && live.get(i) !== F.A) Folk.sets.delete(i);

@@ -1,6 +1,6 @@
 'use strict';
 /* Game data: planes, islands, airports, missions, economy numbers. Everything tunable lives here. */
-const VERSION = 'Version 5.09.00';
+const VERSION = 'Version 5.09.01';
 /* Plane types. A contract asks for one of these, or for one exact plane. */
 const TYPES = { prop: ['Light props', 'light prop'], bush: ['Bush and utility', 'bush or utility plane'], sea: ['Seaplanes', 'seaplane'], reg: ['Regional airliners', 'regional airliner'], biz: ['Private jets', 'private jet'], big: ['Large passenger', 'large passenger plane'], cargo: ['Cargo haulers', 'cargo hauler'], mil: ['Military', 'military plane'], heli: ['Helicopters', 'helicopter'] };
 
@@ -207,7 +207,7 @@ const TEMPLATES = [
   { k: 'citrus', n: 'Citrus Express', d: 'Fresh fruit does not wait. Deliver every crate.', pay: .95, crates: ['citrus', 3] },
   { k: 'jetway', n: 'Jetway Rush', d: 'Board commuters at the gate before their patience runs out.', pay: 1, pax: ['commuter', 5] },
   { k: 'sunset', n: 'Sunset Glare Approach', d: 'Land with the low sun in your eyes. Bonus for touching down between 17:00 and 20:00.', pay: 1, pax: ['tourist', 4], clock: 15.2 },
-  { k: 'midnight', n: 'Midnight Beacon', d: 'A night run. Lights on, or pay the 15% safety fine.', pay: 1, crates: ['seafood', 2], clock: 21 },
+  { k: 'midnight', n: 'Midnight Beacon', d: 'A night run. Switch your lights on, or pay a safety fine.', pay: 1, crates: ['seafood', 2], clock: 21 },
   { k: 'gearup', n: 'Gear-Up Fuel Saver', d: 'Raise the gear within 20 seconds of takeoff and stay light on fuel. With fixed wheels, reach 300 ft in 25 seconds.', pay: .95, crates: ['fuel', 2] },
   { k: 'float', n: 'Float & Splash', d: 'Seaplane work. Land on the water at Lagoon Seabase.', pay: 1.15, crates: ['seafood', 2], sea: 1 },
   { k: 'vip', n: 'VIP Silk Flight', d: 'Keep the bank under 40 degrees and the landing soft.', pay: .85, pax: ['vip', 2] },

@@ -102,7 +102,7 @@ const Game = {
     camera.near = n; camera.updateProjectionMatrix(); camera.layers.set(0); camera.layers.enable(1); scene.background = bg; renderer.autoClear = true; renderer.shadowMap.autoUpdate = au;
   },
   /* a wide, short screen (a phone on its side) would see over 120 degrees across, like a fisheye, and everything far away would look tiny. So the view across is limited */
-  lens: (up, across) => Math.min(up, across >= 180 ? up : 2 * Math.atan(Math.tan(across / 114.6) * innerHeight / innerWidth) * 57.296),
+  lens: (up, across) => Math.min(up, across >= 180 ? up : 2 * Math.atan(Math.tan(across / 114.6) * Fit.h / Fit.w) * 57.296),
   cam(dt) {
     const c = G.cam, e = camera; let near = .3; W.sink = 0; if (G.shake > 0) G.shake -= dt * 1.4;
     if (G.crash) { const C = G.crash, k = C.t * .22 + (C.a0 ??= Math.atan2(e.position.x - C.at.x, e.position.z - C.at.z)), r = 34 + C.sh.p.len * 1.5; const x = C.at.x + Math.sin(k) * r, z = C.at.z + Math.cos(k) * r, y = Math.max(C.at.y + r * .32, groundAt(x, z).y + 5); e.position.lerp(_a.set(x, y, z), 1 - Math.exp(-dt * 3)); e.up.set(0, 1, 0); e.lookAt(C.at); near = 1; }
@@ -125,7 +125,7 @@ function inPlane(x, y, z, pad) { const s = G.ship; if (!s || !s.onGround || G.mo
 /* the plane for sale turns on the stand in the hangar you are visiting */
 const Shop = { ap: -1, i: -1, next: () => { const i = Path.want(); return i < 0 ? S.act : i; },
   update(dt) {
-    const { a, d } = nearestAirport(G.focus.x, G.focus.z), A = live.get(a.i), want = d < 700 && A && S && !a.strip ? Shop.next() : -1; if (Shop.g && (want !== Shop.i || a.i !== Shop.ap || !Shop.g.parent || Shop.key !== S.c1 + S.c2 + S.name)) { disposeTree(Shop.g); Shop.g = null; } if (want < 0) return;
+    const { a, d } = nearestAirport(G.focus.x, G.focus.z), A = live.get(a.i), want = d < 700 && A && S && !a.strip ? (Shop.T = (Shop.T || 0) - dt) < 0 || Shop.at !== S.act || Shop.n === undefined ? (Shop.T = 1, Shop.at = S.act, Shop.n = Shop.next()) : Shop.n : -1; if (Shop.g && (want !== Shop.i || a.i !== Shop.ap || !Shop.g.parent || Shop.key !== S.c1 + S.c2 + S.name)) { disposeTree(Shop.g); Shop.g = null; } if (want < 0) return;
     if (!Shop.g) { Shop.i = want; Shop.ap = a.i; Shop.key = S.c1 + S.c2 + S.name; const p = PLANES[want], m = buildPlane(p, { liv: Game.firstLiv(p) }), k = Math.min(1, 42 / Math.max(p.len, p.span)), g = Shop.g = new THREE.Group(); m.scale.setScalar(k); m.position.y = p.gh * k; for (const l of ['nav', 'strobe', 'land']) m.userData[l].visible = false; const t = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTex(512, 128, (c, w, h) => { c.fillStyle = '#16384c'; c.fillRect(0, 0, w, h); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff'; fitText(c, p.n, w / 2, 42, w - 30, 58); c.fillStyle = '#ffd23c'; fitText(c, S.own[want] ? 'Fleet complete' : fmt(p.price), w / 2, 94, w - 30, 46); }) })); t.scale.set(8, 2, 1); t.position.y = (p.gh + p.rad * 3.2) * k + 2.4; t.userData.ownMat = 1; const n = buildPerson({ shirt: S.c1, skin: 0xb98055 }); n.position.set(SPOT.desk[0] + 2.6 - SPOT.show[0], .1, SPOT.desk[1] - SPOT.show[1]); n.rotation.y = Math.PI / 2; Shop.m = m; g.add(m, t, n); g.position.set(SPOT.show[0], .6, SPOT.show[1]); A.g.add(g); }
     Shop.m.rotation.y += dt * .25;
   } };
