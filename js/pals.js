@@ -14,7 +14,9 @@ const Pals = {
   show() { if (UI.scr === 'pals' || UI.scr === 'palscan') UI.show('pals'); },
   /* ---- with a room code ---- */
   opt: () => ({ config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }, ...Pals.server }), id: c => 'airline-simulator-5-' + c, // no relay: the game data never goes through anybody else
-  fail(t) { Pals.drop(); Pals.err = t; Pals.show(); if (UI.scr !== 'pals') UI.toast(t, 'bad'); },
+  /* how far it got, in a few letters, so that a photo of the message says where to look */
+  step() { const c = Pals.link?.pc || Pals.trying?.peerConnection; return `${Pals.scan ? 'S' : Pals.host ? 'R' : 'J'}${Pals.link ? 3 : Pals.trying ? 2 : Pals.ready ? 1 : 0}${c ? ' ' + c.iceConnectionState : ''}`; },
+  fail(t) { t += ` (${Pals.step()})`; Pals.drop(); Pals.err = t; Pals.show(); if (UI.scr !== 'pals') UI.toast(t, 'bad'); },
   WHY: { net: 'No connection to the internet. You can use Scan instead', none: 'There is no room with these letters. Check them, and ask if the room is still open', block: 'The two devices cannot reach each other. Use the same Wi-Fi, or try Scan', full: 'Somebody else is already in this room' },
   async start(code) {
     Pals.drop(); Pals.err = ''; Pals.host = !code; Pals.st = code ? 'join' : 'open'; Pals.code = code || Array.from(crypto.getRandomValues(new Uint8Array(6)), b => Pals.AB[b % 32]).join(''); const run = Pals.run = {}; Pals.show();
@@ -22,8 +24,8 @@ const Pals = {
   },
   dial() {
     const P = Pals.peer = Pals.host ? new Peer(Pals.id(Pals.code), Pals.opt()) : new Peer(Pals.opt()), mine = () => Pals.peer === P;
-    P.on('open', () => { if (!mine()) return; Pals.ready = 1; if (Pals.host) Pals.show(); else Pals.call(); });
-    P.on('connection', c => { if (!mine() || !Pals.host) return c.close(); c.on('open', () => { const who = String(c.metadata?.me || '').slice(0, 12), old = Pals.link; if (old && old.who !== who) { try { c.send({ k: 'full' }); } catch { } setTimeout(() => c.close(), 600); return; } if (old) { Pals.link = null; old.close(); } Pals.wire(c, who); }); });
+    setTimeout(() => { if (mine() && !Pals.ready && !Pals.kept) Pals.fail(Pals.WHY.net); }, 15000); P.on('open', () => { if (!mine()) return; Pals.ready = 1; if (Pals.host) Pals.show(); else Pals.call(); });
+    P.on('connection', c => { if (!mine() || !Pals.host) return c.close(); c.on('open', () => { const who = String(c.metadata?.me || '').slice(0, 12), old = Pals.link; if (old && old.who !== who && performance.now() - old.t < 3000) { try { c.send({ k: 'full' }); } catch { } setTimeout(() => c.close(), 600); return; } if (old) { Pals.link = null; old.close(); } Pals.wire(c, who); }); });
     P.on('disconnected', () => { if (mine()) setTimeout(() => Pals.wake(), 2500); });
     P.on('error', e => {
       if (!mine()) return; const t = e.type; if (Pals.link) return; if (t === 'unavailable-id' && Pals.host) { if (Pals.kept) { P.destroy(); Pals.peer = null; setTimeout(() => { if (Pals.kept && !Pals.peer) Pals.dial(); }, 4000); return; } return Pals.start(); } if (Pals.kept) return; // it goes on trying
@@ -39,10 +41,14 @@ const Pals = {
   wake() { const P = Pals.peer; if (!P || P.destroyed || document.hidden) return; if (P.disconnected) { try { P.reconnect(); } catch { } } },
   /* ---- connected ---- */
   wire(c, who) {
-    const L = Pals.link = { who, t: performance.now(), send: m => { if (c.open) try { c.send(m); } catch { } }, busy: () => (c.dataChannel?.bufferedAmount || 0) > 40000, close: () => { try { c.close(); } catch { } } };
+    const L = Pals.link = { who, pc: c.peerConnection, t: performance.now(), send: m => { if (c.open) try { c.send(m); } catch { } }, busy: () => (c.dataChannel?.bufferedAmount || 0) > 40000, close: () => { try { c.close(); } catch { } } };
     c.on('data', m => { if (Pals.link === L) Pals.got(m); }); c.on('close', () => { if (Pals.link === L) Pals.lost(); }); c.on('error', () => { }); Pals.hello();
   },
-  hello() { Pals.trying = null; Pals.kept = 1; Pals.st = 'on'; Pals.link.t = performance.now(); Pals.link.send({ k: 'hi', v: VERSION, n: S?.name || 'A pilot', c1: S?.c1, c2: S?.c2, w: S?.town?.w || null }); Pals.hiKey = Pals.key(); Pals.sky = 0; },
+  hello() { Pals.trying = null; Pals.kept = 1; Pals.st = 'on'; Pals.link.t = Pals.link.t0 = performance.now(); Pals.greet(); Pals.sky = 0; Pals.show(); },
+  /* who we are. It is said again until the friend has answered, because the first message can get lost while the line opens */
+  greet() { Pals.hiT = performance.now(); Pals.hiKey = Pals.key(); Pals.link?.send({ k: 'hi', v: VERSION, n: S?.name || 'A pilot', c1: S?.c1, c2: S?.c2, w: S?.town?.w || null, a: Pals.f && !Pals.f.away ? 1 : 0 }); },
+  /* connected: straight into the game, nobody has to find another button */
+  enter() { if (!/^pals/.test(UI.scr || '')) return; try { if (G.mode === 'menu' && !UI.hmode) Game.play(); else UI.show(null); } catch (e) { Safe.fail('friend start', e); UI.show('main'); } },
   key: () => S ? S.name + S.c1 + S.c2 + JSON.stringify(S.town?.w || 0) : '',
   lost() {
     const L = Pals.link; if (!L) return; Pals.link = null; L.close(); if (!Pals.kept) return; Pals.lostT = performance.now(); Pals.dialT = 0; if (Pals.f) { UI.toast(`Lost the connection to ${Pals.f.n}${Pals.scan ? '' : '. Trying again'}`, 'bad'); Pals.f.away = 1; }
@@ -52,11 +58,11 @@ const Pals = {
   got(m) {
     if (!m || typeof m !== 'object') return; const now = performance.now(), ok = Pals.num; Pals.link.t = now; let f = Pals.f;
     if (m.k === 'full') { return Pals.fail(Pals.WHY.full); } if (m.k === 'bye') { const n = f?.n || 'Your friend'; if (Pals.host && !Pals.scan) { const L = Pals.link; Pals.link = null; L.close(); Pals.clear(); Pals.f = null; Pals.tagOff(); Pals.st = 'open'; Pals.kept = 0; } else Pals.drop(); UI.toast(`${n} has left`); return Pals.show(); }
-    if (m.k === 'hi') {
+    if (m.k === 'hi') { if (!m.a && now - (Pals.hiT || 0) > 400) setTimeout(() => Pals.greet(), 0);
       const w = m.w && typeof m.w === 'object' ? Object.fromEntries(Object.entries(Wear.fresh()).map(([k, d]) => [k, Number.isInteger(m.w[k]) && m.w[k] >= 0 && m.w[k] < 12 ? m.w[k] : d])) : null, n = Fleet.tidy(String(m.n || '').slice(0, 22)) ? String(m.n).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 22) : 'Your friend', first = !f; if (!f) f = Pals.f = { B: [], off: null, seen: -1, sh: V3() }; if (f.away) { f.B = []; f.off = null; f.seen = -1; UI.toast(`${n} is back`, 'good'); }
-      Object.assign(f, { n, c1: hexOk(m.c1) ? m.c1 : '#0e6ba8', c2: hexOk(m.c2) ? m.c2 : '#f2c200', w, v: String(m.v || '').slice(0, 24), away: 0, look: (f.look || 0) + 1 }); if (first) { SFX.fanfare(); UI.toast(`${n} is here. You can fly together now`, 'good'); if (f.v !== VERSION) UI.toast('One of you has an older version of the game. Close it and open it again', 'bad'); } return Pals.show();
+      Object.assign(f, { n, c1: hexOk(m.c1) ? m.c1 : '#0e6ba8', c2: hexOk(m.c2) ? m.c2 : '#f2c200', w, v: String(m.v || '').slice(0, 24), away: 0, look: (f.look || 0) + 1 }); if (first) { SFX.fanfare(); UI.toast(`${n} is here. You can fly together now`, 'good'); if (f.v !== VERSION) UI.toast('One of you has an older version of the game. Close it and open it again', 'bad'); Pals.enter(); } return Pals.show();
     }
-    if (!f) return;
+    if (!f) { if (now - (Pals.hiT || 0) > 700) Pals.greet(); return; }
     if (m.k === 's') { // where the friend is
       if (!ok(m.n) || !ok(m.t, 1e12) || m.n <= f.seen || !Pals.vec(m.p, 3) || !Pals.vec(m.q, 4) || !Pals.vec(m.v, 3) || !PLANES[m.i] || !Number.isInteger(m.i)) return; f.seen = m.n; const d = now - m.t; f.off = f.off === null || d < f.off ? d : f.off + Math.min(2, (d - f.off) * .01); // the two clocks differ. The fastest message shows by how much
       const g = Pals.vec(m.g, 5) ? m.g : null, c = m.c && Pals.vec(m.c.p, 6) && Object.prototype.hasOwnProperty.call(DRIVE, m.c.k) ? { k: m.c.k, o: Number.isInteger(m.c.o) && CAR_COL[m.c.o] !== undefined ? m.c.o : -1, p: m.c.p } : null; f.B.push({ t: m.t, m: clamp(m.m | 0, 0, 5), p: m.p, q: m.q, v: m.v, i: m.i, l: LIVERIES[m.l] ? m.l : 0, d: m.d ? 1 : 0, a: [0, 1, 2, 3, 4].map(i => ok(m.a?.[i], 100) ? m.a[i] : 0), g, c, z: m.z ? 1 : 0, x: m.x ? 1 : 0 }); if (f.B.length > 40) f.B.shift(); return;
@@ -74,9 +80,10 @@ const Pals = {
   /* ---- every frame ---- */
   tick(dt) {
     const now = performance.now(), L = Pals.link; if (Pals.kept && !L && !Pals.scan) { if (now - Pals.lostT > 180000) { const n = Pals.f?.n || 'your friend'; Pals.fail(`${n} did not come back`); return; } if (!document.hidden && now - (Pals.dialT || 0) > 5000) { Pals.dialT = now; if (Pals.host) { Pals.wake(); } else { Pals.trying?.close(); Pals.trying = null; const P = Pals.peer; if (!P || P.destroyed) Pals.dial(); else Pals.call(); } } }
+    if (L && !Pals.f) { if (now - Pals.hiT > 1000) Pals.greet(); if (now - L.t0 > 15000) return Pals.fail(Pals.WHY.block); }
     if (L && S && G.ship) {
       if (now - L.t > Pals.QUIET * (Pals.scan ? 5 : 2)) return Pals.lost(); if ((Pals.st2 = (Pals.st2 || 0) - dt) <= 0) { Pals.st2 = Pals.RATE; if (!L.busy()) L.send(Pals.state(now)); }
-      if ((Pals.st3 = (Pals.st3 || 0) - dt) <= 0) { Pals.st3 = 2; if (Pals.hiKey !== Pals.key()) { Pals.hiKey = Pals.key(); L.send({ k: 'hi', v: VERSION, n: S.name, c1: S.c1, c2: S.c2, w: S.town?.w || null }); } }
+      if ((Pals.st3 = (Pals.st3 || 0) - dt) <= 0) { Pals.st3 = 2; if (Pals.hiKey !== Pals.key()) { Pals.greet(); } }
       if (Pals.host && ((Pals.st4 = (Pals.st4 || 0) - dt) <= 0 || Pals.wx !== W.wx || Pals.wa !== W.windAng)) { Pals.st4 = 2; Pals.wx = W.wx; Pals.wa = W.windAng; L.send({ k: 'w', t: W.t, x: W.wx, a: W.windAng, r: G.paused || W.freezeTime || G.mode === 'menu' ? 0 : Auto.on ? Auto.rate : 1 }); }
     }
     if (UI.scr === 'pals' && Pals.f && Pals.st === 'on') { const q = Pals.place(), k = [q?.t, q?.a.i, Pals.why()].join(); if (Pals.pg !== k) { const old = Pals.pg; Pals.pg = k; if (old) Pals.show(); } } else Pals.pg = '';
@@ -163,7 +170,7 @@ const Scan = {
   },
   line() {
     const pc = Scan.pc = new RTCPeerConnection({ iceServers: [] }), ch = pc.createDataChannel('game', { negotiated: true, id: 0, ordered: false });
-    ch.onopen = () => { if (Scan.pc !== pc) return; Scan.live = pc; Scan.run = null; Scan.lens(); const L = Pals.link = { who: '', t: performance.now(), send: m => { if (ch.readyState === 'open') try { ch.send(JSON.stringify(m)); } catch { } }, busy: () => ch.bufferedAmount > 40000, close: () => pc.close() }; ch.onmessage = e => { if (Pals.link !== L || typeof e.data !== 'string' || e.data.length > 4000) return; let m; try { m = JSON.parse(e.data); } catch { return; } Pals.got(m); }; ch.onclose = () => { if (Pals.link === L) Pals.lost(); }; Pals.hello(); if (UI.scr === 'palscan') UI.show('pals'); };
+    ch.onopen = () => { if (Scan.pc !== pc) return; Scan.live = pc; Scan.run = null; Scan.lens(); const L = Pals.link = { who: '', pc, t: performance.now(), send: m => { if (ch.readyState === 'open') try { ch.send(JSON.stringify(m)); } catch { } }, busy: () => ch.bufferedAmount > 40000, close: () => pc.close() }; ch.onmessage = e => { if (Pals.link !== L || typeof e.data !== 'string' || e.data.length > 4000) return; let m; try { m = JSON.parse(e.data); } catch { return; } Pals.got(m); }; ch.onclose = () => { if (Pals.link === L) Pals.lost(); }; Pals.hello(); if (UI.scr === 'palscan') UI.show('pals'); };
     return pc;
   },
   gather: pc => new Promise(ok => { const t = setTimeout(ok, 2500), see = () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); ok(); } }; pc.addEventListener('icegatheringstatechange', see); see(); }),
@@ -186,9 +193,9 @@ Object.assign(UI.pages, {
   pals() {
     const menu = G.mode === 'menu' && !UI.hmode, back = () => menu ? UI.show('main') : UI.show('explore'), f = Pals.f, st = Pals.st, head = (h, p) => `<header><div><h2>${h}</h2><p>${p}</p></div><button data-a="x">Back</button></header>`;
     const join = () => { const c = ($('palc')?.value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length !== 6) return UI.toast('The code has 6 letters or numbers', 'bad'); $('palc').blur(); Pals.start(c); }; UI.act = { x: back, make: () => Pals.start(), join, show: () => Scan.begin(true), scan: () => Scan.begin(false), end: () => { Pals.drop(); UI.show('pals'); }, say: i => Pals.say(i), find: () => { Pals.find = !Pals.find; UI.show('pals'); }, go: () => Pals.go(), play: () => menu ? Game.play() : UI.show(null) };
-    if (f && st === 'on') { const q = Pals.place(), w = Pals.why(), d = q && G.ship ? f.pos.distanceTo(G.mode === 'foot' ? G.player.pos : G.ship.pos) : 0; return `<div class="sheet s tab pals">${head(esc(f.n), 'You are playing together')}<div><p class="where"><b>${q ? esc(q.t) : 'In the menu'}</b>${q ? `${q.d < 9000 ? `Near ${esc(q.a.n)}. ` : ''}${menu ? '' : `${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'} from you. `}Flies the ${esc(PLANES[f.i].n)}` : 'Your friend has not started yet'}</p><div class="says">${Pals.SAY.map((t, i) => `<button data-a="say" data-v="${i}">${esc(t)}</button>`).join('')}</div><button data-a="go" ${w ? 'disabled' : 'class="go"'}>Take me to my friend${w || !q ? '' : ` for ${fmt(Ride.price(S.ap, q.a.i))}`}</button>${w ? `<p class="no">${esc(w)}</p>` : ''}</div><footer><button data-a="find">${Pals.find ? 'Hide the arrow' : 'Show the arrow'}</button><button data-a="end">Stop</button><button class="go" data-a="play">Play</button></footer></div>`; }
+    if (f && st === 'on') { const q = Pals.place(), w = Pals.why(), d = q && G.ship ? f.pos.distanceTo(G.mode === 'foot' ? G.player.pos : G.ship.pos) : 0; return `<div class="sheet s tab pals">${head(esc(f.n), 'You are playing together')}<div><p class="where"><b>${q ? esc(q.t) : 'In the menu'}</b>${q ? `${q.d < 9000 ? `Near ${esc(q.a.n)}. ` : ''}${menu ? '' : `${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'} from you. `}Flies the ${esc(PLANES[f.i].n)}` : 'Your friend is still in the menu. You can start already'}</p><div class="says">${Pals.SAY.map((t, i) => `<button data-a="say" data-v="${i}">${esc(t)}</button>`).join('')}</div><button data-a="go" ${w ? 'disabled' : 'class="go"'}>Take me to my friend${w || !q ? '' : ` for ${fmt(Ride.price(S.ap, q.a.i))}`}</button>${w ? `<p class="no">${esc(w)}</p>` : ''}</div><footer><button data-a="find">${Pals.find ? 'Hide the arrow' : 'Show the arrow'}</button><button data-a="end">Stop</button><button class="go" data-a="play">${menu ? 'Start playing' : 'Play'}</button></footer></div>`; }
     if (st === 'open') return `<div class="sheet s tab pals">${head('Your room', 'Keep this open or play on. The room stays open')}<div><p>Tell your friend these letters:</p><b class="code">${Pals.ready ? Pals.code : '......'}</b><p>Your friend opens Explore, Play with a friend, and types them in.</p></div><footer><button data-a="end">Close the room</button><button class="go" data-a="play">Play while I wait</button></footer></div>`;
-    if (st === 'join' || st === 'back' || st === 'on') return `<div class="sheet s tab pals">${head(st === 'back' ? 'Connection lost' : 'Looking for your friend', `Room ${Pals.code}`)}<div><p>${st === 'back' ? 'The game tries again for 3 minutes. You can play on.' : 'This takes a few seconds.'}</p></div><footer><button data-a="end">Stop</button>${st === 'back' ? '<button class="go" data-a="play">Play</button>' : ''}</footer></div>`;
+    if (st === 'join' || st === 'back' || st === 'on') return `<div class="sheet s tab pals">${head(st === 'back' ? 'Connection lost' : 'Looking for your friend', `Room ${Pals.code}`)}<div><p>${st === 'back' ? 'The game tries again for 3 minutes. You can play on.' : 'This takes a few seconds.'}</p></div><footer><button data-a="end">Stop</button><button class="go" data-a="play">Play while I wait</button></footer></div>`;
     const err = Pals.err; Pals.err = ''; return `<div class="sheet s tab pals">${head('Play with a friend', 'Two players. Each keeps their own airline')}<div>${err ? `<p class="no">${esc(err)}</p>` : ''}<div class="ways"><section><h3>With internet</h3><button class="go" data-a="make">Make a room</button><p>or type your friend's code</p><div class="in"><input id="palc" maxlength="8" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Your friend's code" placeholder="ABC234"><button data-a="join">Join</button></div></section><section><h3>No internet, side by side</h3><button data-a="show">Show my code</button><button data-a="scan">Scan a code</button><p>One taps Show, the other taps Scan. Both must be in the same Wi-Fi or hotspot.</p></section></div><p class="fine">With internet, two free services (PeerJS and Google) help your devices find each other and see their internet addresses. The game itself goes straight between you.</p></div></div>`;
   },
   palscan() { UI.act = { x: () => { Pals.drop(); UI.show('pals'); } }; return `<div class="sheet s tab pals"><header><div><h2>Side by side</h2><p>${esc(Scan.msg)}</p></div><button data-a="x">Stop</button></header><div><div class="scan">${Scan.out ? '<canvas id="palq" aria-label="Your code"></canvas>' : ''}<div id="palv"></div></div></div></div>`; }
