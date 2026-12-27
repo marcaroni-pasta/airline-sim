@@ -49,7 +49,7 @@ Object.assign(Biz, {
   },
   /* the deadline has passed: a contract runs on for half as long again, for less pay */
   over: M => M.left <= -M.limit * ECON.over,
-  tow() { const p = G.ship.p, b = Biz.b; return b.tow === b.day ? Math.round(p.tank * .5) : 0; }
+  tow() { const p = G.ship.p, b = Biz.b; return b.tow === b.day ? Math.round(p.fare * .25) : 0; }
 });
 { const day = Biz.newDay; Biz.newDay = function () { const b = Biz.b; day.call(Biz); if (b.rep < 50) Biz.rep(1, 'people forget old mistakes'); }; const bills = Biz.bills; Biz.bills = () => { const L = bills.call(Biz); if (Biz.lvl() >= 5) for (const x of L) if (x[0] === 'Insurance') x[1] = Math.round(x[1] / 2); return L; };
   const off = UI.pages.office; UI.pages.office = function () { const b = Biz.b, h = off.call(this), rv = b.rv || [], wy = b.wy || []; UI.act.rpt = () => UI.show('repute'); return h.replace('<h3>Bills every day</h3>', `${rv[0] ? `<p class="rvw">${Biz.star(rv[0][1])} ${esc(rv[0][2])}</p>` : ''}<button data-a="rpt">Reviews and reputation</button><h3>Bills every day</h3>`); };

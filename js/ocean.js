@@ -2,7 +2,7 @@
 /* Long flights: how far a plane can go, the autopilot, faster time while it cruises, and ocean contracts.
    The far islands and the mainland are the last entries of ISLANDS (field reg) and AIRPORTS in data.js. */
 const Ocean = {
-  CRUISE: .8, BURN: .78,                                     // share of top speed, and of full fuel flow, on autopilot
+  CRUISE, BURN,                                     // share of top speed, and of full fuel flow, on autopilot
   far: d => d > 30000,
   secs: (D, sh) => D / (sh.vmax * Ocean.CRUISE) + 90,
   fuel: (D, sh) => ((D / (sh.vmax * Ocean.CRUISE)) * Ocean.BURN * sh.burn * 1.05 + 45) / sh.cap,  // share of a full tank

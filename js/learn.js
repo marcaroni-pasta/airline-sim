@@ -130,7 +130,7 @@ const LESSONS = [
     ['Rough air low down', 'Wind tumbles over hills and houses, so it is roughest near the ground. Rock with it and correct with small touches. If the plane moves around too much for you, turn on Gentle flying in Settings.'],
     ['Slow and fast', 'Rolling needs air over the wing tips. Close to the stall the plane leans slowly, so start turns earlier. At high speed it answers at once, so move the stick less.'],
     ['Too fast', 'Every plane has a highest speed. Past it the air hammers on the wings and the whole plane shakes. Close the throttle and raise the nose gently.'],
-    ['Throttle', 'Full throttle burns a lot of fuel. About 65% is a good cruise setting.'],
+    ['Throttle', 'Full throttle burns a lot of fuel. About 65% is a good cruise setting. Flying at 60% of top speed instead of 95% takes you about a quarter further on the same tank.'],
     ['Filed height', 'Stay near the height in your flight plan. Control gives that height to you alone, so leaving it for long costs pay and reputation, and holding it earns a bonus.'],
     ['Mountains', 'Look ahead. If the ground is rising faster than you are, turn away early.'],
     ['Real pilots', 'Airliners cruise at about 35,000 ft, where the thin air has less drag. Planes going opposite ways use different heights to stay apart.']] },
@@ -165,7 +165,7 @@ const LESSONS = [
     ['On the ground too', 'A side wind pushes on the tail fin during takeoff and landing, and the nose slowly swings into the wind, like a weathervane. Steer gently against it.'],
     ['The windsock', 'The orange sock beside the runway points the way the wind is blowing. The straighter it stands out, the stronger the wind.'],
     ['Real life', 'Every airliner has a limit for side wind, often around 35 knots. Above it, the crew waits or picks another runway or airport.']] },
-  { k: 'plan', g: 'Flying', n: 'Planning a flight', d: 'Cruising height, wind, ice, fuel and the backup airport.', v: 22, secs: s => [
+  { k: 'plan', g: 'Flying', n: 'Planning a flight', d: 'Cruising height, wind, ice, fuel and the backup airport.', v: 92, secs: s => [
     ['Why pilots plan', 'Most of the hard decisions of a flight are easier at a desk than in the air. A plan makes sure you always have enough height, enough fuel and somewhere else to land.'],
     ['Wind and height', 'The wind is different at every height. A tailwind carries you along, so you arrive sooner and burn less. A headwind does the opposite. The plan shows both for your route.'],
     ['High or low', 'High up the air is thin, so there is less drag and cruising costs less fuel. But climbing costs extra. On a short trip you hardly cruise at all, so a low height wins. On a long trip a high one does.'],
@@ -174,7 +174,9 @@ const LESSONS = [
     ['Highest ground', 'Your height must clear the highest ground by at least 500 ft. Real rules ask for 1,000 ft, and 2,000 ft over mountains.'],
     ['The backup airport', 'Your destination can close while you are in the air because of fog, a storm or a blocked runway. Then you divert to the backup, or circle and wait if you have the fuel.'],
     ['Choosing a backup', 'A close one is cheap, because your passengers have only a short bus ride. But it often has the same weather. A far one has its own weather, but needs more fuel and costs more. Check that its runway is long enough.'],
-    ['Fuel', 'You need enough for the trip, then on to the backup, plus a reserve. Airliners add 30 minutes of circling on top.']] },
+    ['Fuel', 'You need enough for the trip, then on to the backup, plus a reserve. Airliners add 30 minutes of circling on top.'],
+    ['Why high is cheaper', 'Thin air holds the plane back less, and the engines burn less in it too. A big plane at 6,000 ft uses over a quarter less fuel than one down low at the same speed. That is why airliners cruise so high.'],
+    ['Thirsty and thrifty planes', `Range follows the real aircraft. An A350 or a Gulfstream crosses an ocean easily. Fighters, freighters and the SR-71 empty their tanks quickly, and in real life they often refuel in the air. Your ${s.p.n} ${s.p.heli ? 'is made for short trips' : `flies about ${Math.round(Ocean.range(s.p, s.own) / 1000)} km on a full tank`}. The plane shop shows it for every plane.`]] },
   { k: 'auto', g: 'Flying', n: 'The autopilot', d: 'Prepare it, select a heading and a height, and stay in charge.', v: 22, drill: 'auto', secs: () => [
     ['What it is', 'The autopilot moves the controls to hold what you selected. It does not look outside, and it does not decide where to go. That is still your job.'],
     ['Preparation', 'Before a job it stays locked until four things are done: file the flight plan, walk round the plane and check all five parts, take the fuel in the plan, and test the autopilot on the ground.'],
@@ -398,7 +400,7 @@ const LESSONS = [
     ['Research', 'Surveys: fly level through the blue circle. Weather readings: hold a height for 8 seconds. Rock samples: land and collect them on foot.']] },
   { k: 'money', g: 'Running the airline', n: 'Money and reputation', d: 'What you pay, what you owe, and how to be paid more.', v: 63, secs: () => [
     ['Every flight', 'You pay landing fees, handling and crew wages. Damage is added to the bill.'],
-    ['Fuel', 'You pay for fuel at the red pump, by how much goes in. A full tank costs about half of what an ordinary job pays, and the button shows the price before you start. A smaller plane, a calmer height and a tailwind all save fuel. If you run out of money, your Cessna gets emergency fuel, so you can always earn more.'],
+    ['Fuel', 'You pay for fuel at the red pump, by how much goes in. A full tank costs about half of what an ordinary job pays, more for light planes because it lasts for several flights, and the button shows the price before you start. A smaller plane, a calmer height and a tailwind all save fuel. If you run out of money, your Cessna gets emergency fuel, so you can always earn more.'],
     ['Every day', 'A day lasts 10 minutes. Insurance, hangar rent and your loan payment are taken automatically.'],
     ['Reputation', 'On-time, smooth flights raise it. Late jobs, stunts, crashes and failures with passengers aboard lower it. The receipt after each job shows every reason. Below 50, finished jobs count double and you win one point back each day. The first steep turn on a flight is only a warning.'],
     ['Reviews', 'After each job the customer gives one to five stars. Three 5-star jobs in a row earn a bonus. You can read the reviews on the tablet: Airline, then Reputation.'],

@@ -1,6 +1,6 @@
 'use strict';
 /* Game data: planes, islands, airports, missions, economy numbers. Everything tunable lives here. */
-const VERSION = 'Version 5.05.00';
+const VERSION = 'Version 5.06.00';
 /* Plane types. A contract asks for one of these, or for one exact plane. */
 const TYPES = { prop: ['Light props', 'light prop'], bush: ['Bush and utility', 'bush or utility plane'], sea: ['Seaplanes', 'seaplane'], reg: ['Regional airliners', 'regional airliner'], biz: ['Private jets', 'private jet'], big: ['Large passenger', 'large passenger plane'], cargo: ['Cargo haulers', 'cargo hauler'], mil: ['Military', 'military plane'], heli: ['Helicopters', 'helicopter'] };
 
@@ -60,16 +60,21 @@ const TONNES = [1.16, .79, 1.23, 1.63, 2.31, 1.06, 3.63, 6.8, 5.67, 3.63, 19.9, 
 const BRAKES = { 13: 'wing', 14: 'wing', 15: 'wing', 17: 'wing', 19: 'wing', 21: 'wing', 22: 'wing', 23: 'wing', 24: 'tail', 26: 'belly', 27: 'mix', 28: 'wing', 30: 'wing', 31: 'wing', 32: 'wing', 33: 'wing', 39: 'wing', 40: 'wing', 41: 'wing' };
 /* reverse thrust, only where the real aircraft has it. prop: the blades turn to a negative angle, jet: doors or sleeves on the engines, noz: the Harrier swings its nozzles forwards. back = strong enough to roll backwards */
 const REV = { 6: 'prop', 7: 'prop', 8: 'prop', 10: 'prop', 11: 'prop', 13: 'jet', 14: 'jet', 15: 'jet', 16: 'prop', 17: 'jet', 19: 'jet', 20: 'prop', 21: 'jet', 22: 'jet', 23: 'jet', 25: 'jet', 26: 'noz', 28: 'jet', 30: 'jet', 31: 'jet', 32: 'jet', 33: 'jet', 39: 'jet', 40: 'jet', 41: 'jet' }, BACK = new Set([6, 8, 16, 20, 22]);
+/* how far the real aircraft flies on a full tank, in km, in the order above (freighters with a normal load, fighters without tankers) */
+const REACH = [1185, 740, 810, 1300, 730, 860, 1500, 3300, 1480, 1290, 2440, 4700, 2200, 3770, 3700, 13000, 1400, 6300, 3600, 14010, 3300, 13450, 4480, 4000, 4200, 7220, 3300, 2960, 4300, 5400, 6200, 5430, 13650, 14800, 560, 630, 650, 1060, 740, 7400, 13330, 15370];
 const MAIN = 30;                                             // the planes that count for Sandbox mode
 /* prices, in the order above. Every step on a path (js/paths.js) costs a bit more flying than the one before: about 5 good jobs at the start, 12 for an airliner, 20 for the last ones */
 const PRICE = [0, 1200, 1500, 2600, 4800, 4000, 9000, 10000, 17000, 17000, 32000, 60000, 22000, 42000, 65000, 80000, 35000, 115000, 45000, 500000, 90000, 1550000, 190000, 1000000, 160000, 3800000, 350000, 900000, 420000, 2500000, 200000, 210000, 950000, 2200000, 5000, 14000, 35000, 90000, 220000, 320000, 700000, 1250000];
+const CRUISE = .8, BURN = .72;                              // on autopilot: share of top speed, and of full fuel flow
 PLANES.forEach((p, i) => {
   p.price = PRICE[i];
-  p.i = i; p.t = TONNES[i]; p.hv = clamp(Math.log10(p.t) / 2.8, 0, 1); p.sb = BRAKES[i] || ''; p.rev = REV[i] || ''; p.back = BACK.has(i); p.extra = p.extra || !!p.after; p.tier ??= p.after ? 3 : Math.floor(i / 6); p.fuel = Math.round(p.fuel * 1.7);
+  p.i = i; p.t = TONNES[i]; p.hv = clamp(Math.log10(p.t) / 2.8, 0, 1); p.sb = BRAKES[i] || ''; p.rev = REV[i] || ''; p.back = BACK.has(i); p.extra = p.extra || !!p.after; p.tier ??= p.after ? 3 : Math.floor(i / 6); p.km = REACH[i];
+  /* seconds of full power in a full tank. The world is small, so ranges are squeezed together, but they keep the real order. Helicopters keep the hand-set numbers */
+  const was = p.was = Math.round(p.fuel * 1.7); p.fuel = Math.round(p.heli ? p.fuel * 1.7 : 1.15 * (75000 * (p.km / 3200) ** .55 / (p.vmax * CRUISE) * BURN * 1.05 + 45));
   p.upTotal = i ? Math.round(p.price * .35 / 100) * 100 : 720;
   p.fare = i ? 1.73 * p.price ** .79 : 340;                 // average mission fare, before multipliers
   p.repair = Math.max(180, i ? p.price * .09 : 180);          // cost of 100% damage
-  p.tank = p.fare * .5;                                      // price of a full tank
+  p.tank = p.fare * .5 * (i < 6 ? p.fuel / was : 1);         // price of a full tank. Light planes got bigger tanks in 5.06, at the same price for each minute of flying
 });
 const STAT_NAMES = ['Engine speed', 'Lift and handling', 'Fuel tank', 'Brakes'];
 const MAX_STAR = 3;
