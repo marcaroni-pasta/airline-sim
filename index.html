@@ -20,7 +20,7 @@
 <div id="hud" hidden>
   <div id="chip"><canvas id="logo" width="72" height="72"></canvas><div><b id="aname"></b><span id="cash"></span><span id="ffuel"></span><span id="frep"></span></div></div>
   <div id="strip" hidden>
-    <div><small>Speed</small><b id="i-spd">0</b><i>kt</i></div><div><small>Altitude</small><b id="i-alt">0</b><i>ft</i></div><div><small>Climb</small><b id="i-vs">0</b><i>fpm</i></div><div><small>Heading</small><b id="i-hdg">000</b></div><div id="bnk"><small>Bank</small><b id="i-bnk">0°</b><span><em id="i-bkm"></em></span></div>
+    <div><small>Speed</small><b id="i-spd">0</b><i>kt</i></div><div><small id="i-altn">Above ground</small><b id="i-alt">0</b><i id="i-altu">ft</i></div><div><small>Climb</small><b id="i-vs">0</b><i id="i-vsu">fpm</i></div><div><small>Heading</small><b id="i-hdg">000</b></div><div id="bnk"><small>Bank</small><b id="i-bnk">0°</b><span><em id="i-bkm"></em></span></div>
     <div class="bar"><small id="i-tl">Throttle</small><span><em id="i-thr"></em><s id="i-hov"></s></span></div><div class="bar fuel" id="fuel"><small>Fuel <b id="i-fpc">100%</b></small><span><em id="i-fuel"></em></span></div>
     <div id="lamps"><u id="l-gear">Gear</u><u id="l-flap">Flaps</u><u id="l-sb" hidden>Speedbrake</u><u id="l-lite">Lights</u></div>
   </div>
@@ -64,7 +64,7 @@
 <script src="js/flight.js"></script><script src="js/run.js"></script>
 <script src="js/missions.js"></script>
 <script src="js/thrill.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/alt.js"></script><script src="js/ui.js"></script>
 <script src="js/money.js"></script>
 <script src="js/faults.js"></script>
 <script src="js/ocean.js"></script>

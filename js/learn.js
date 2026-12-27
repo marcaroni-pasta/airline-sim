@@ -110,9 +110,10 @@ const LESSONS = [
     ['The courses', Object.entries(COURSES).map(([k, c]) => `${c.t || TYPES[k][0]}: ${c.n}`).join('. ') + '.'],
     ['Real life', 'Pilots start with a private licence in a small plane. To be paid for flying they need a commercial licence. For each airliner they also need a type rating, with many hours in a simulator.']] },
   { k: 'controls', g: 'Start here', n: 'What every control does', d: 'Flaps, gear, lights, throttle and the rest, and why real planes have them.', v: 61, html: () => `${UI.touch ? '<h3>The joystick</h3><p>Put your thumb down anywhere on the circle: that spot becomes the middle. How far you push sideways sets how far the plane leans, and letting go levels it. The middle is gentle and the edge is strong. Pull it down to climb and push it up to go down, like a real control stick. You can turn that around in Settings, and change the sensitivity and the size of the buttons there too. On a phone, More opens the other buttons.</p>' : ''}<table class="rec sm flt ctl">${CONTROLS().map(([n, k, t]) => `<tr><td><b>${n}</b><br><span>${esc(k)}</span></td><td>${esc(t)}</td></tr>`).join('')}</table>` },
-  { k: 'dials', g: 'Start here', n: 'Reading the instruments', d: 'Speed, height, climb, heading and warnings.', v: 14, secs: s => [
+  { k: 'dials', g: 'Start here', n: 'Reading the instruments', d: 'Speed, height, climb, heading and warnings.', v: 93, secs: s => [
     ['Speed, in knots', `One knot is 1.85 km/h. Your ${s.p.n} stalls at about ${kt(s.vs)} kt and can reach ${kt(s.vmax)} kt.`],
-    ['Altitude, in feet', 'Height above the sea, not above the ground. Mountains can be closer than the number suggests. 1,000 ft is about 305 m.'],
+    ['Height', `Your screen shows the height above ${SET.sea ? 'the sea. Mountains can be closer than the number suggests' : 'the ground or water right below you, so it jumps when you fly over a hill'}. In Settings you can change between ground and sea, and between feet and metres. The autopilot, the flight plan and some jobs always count from the sea, and they say so.`],
+    ['Real life', 'Pilots fly by the height above the sea, so that all planes in the air count from the same place. Close to the ground, a radio altimeter shows the real distance to the ground.'],
     ['Climb, in feet per minute', 'How fast you go up or down. Touch down at less than 700.'],
     ['Heading', 'The way the nose points: 000 is north, 090 east, 180 south, 270 west.'],
     ['Fuel', 'You get a warning at 20% and again at 10%. With an empty tank you become a glider.'],
@@ -274,7 +275,7 @@ const LESSONS = [
   { k: 'voice', g: 'Flying', n: 'The cockpit voice', d: 'Heights, V one, rotate and warnings.', v: 60, secs: () => [
     ['Why planes talk', 'Close to the ground a pilot looks outside, not at the dials. So the plane reads its height aloud. The words also show on the screen, so you can play without sound.'],
     ['Going up', 'V one means there is no longer enough runway to stop, so you continue. Rotate means you are fast enough: pull back gently. Positive climb means the plane is really climbing. Only then do the wheels go up.'],
-    ['Coming down', 'You hear five hundred, one hundred, fifty, forty, thirty, twenty, ten. These are feet above the ground. The rhythm tells you how fast you sink. If the numbers come quickly, raise the nose a little. If it says throttle, close the throttle.'],
+    ['Coming down', 'You hear five hundred, one hundred, fifty, forty, thirty, twenty, ten. They count the height above the ground, in feet or metres as you chose in Settings. The rhythm tells you how fast you sink. If the numbers come quickly, raise the nose a little. If it says throttle, close the throttle.'],
     ['Warnings', 'Sink rate: you go down too fast for this height. Too low, gear: the wheels are still up. Bank angle: an airliner leans too far. Stall: nose down and add power. Pull up: do it at once and ask later. The real system is called GPWS, and it has saved thousands of people.'],
     ['When it is quiet', 'With a dead generator the voice stops too, so watch your own height. You can turn it off in Settings.']] },
   { k: 'lively', g: 'Flying', n: 'Bending wings and white trails', d: 'What the shapes in the air tell you.', v: 58, secs: () => [
@@ -475,8 +476,8 @@ const DRILLS = {
     s => ['Bring the wings level', 'Small touches are enough', Learn.hold(Math.abs(s.bank) < .1, 2)],
     s => { const h = (((-s.heading * 57.3) % 360) + 360) % 360; return ['Turn to heading 090, east', `Now ${String(Math.round(h)).padStart(3, '0')}`, Learn.hold(Math.abs(h - 90) < 9, 2)]; },
     s => ['Set the throttle to about 65%', `Now ${Math.round(s.thr * 100)}%. This saves fuel`, Learn.hold(s.thr > .55 && s.thr < .76, 3)],
-    s => ['Climb to 1,500 ft', `Now ${ft(s.pos.y).toLocaleString('en-US')} ft`, s.pos.y > 450],
-    s => ['Stay near 1,500 ft for 8 seconds', `Now ${ft(s.pos.y).toLocaleString('en-US')} ft. Up to 150 ft off is fine`, Learn.hold(Math.abs(s.pos.y - 457) < 47, 8)],
+    s => ['Climb to 1,500 ft above the sea', `Now ${ft(s.pos.y).toLocaleString('en-US')} ft`, s.pos.y > 450],
+    s => ['Stay near 1,500 ft above the sea for 8 seconds', `Now ${ft(s.pos.y).toLocaleString('en-US')} ft. Up to 150 ft off is fine`, Learn.hold(Math.abs(s.pos.y - 457) < 47, 8)],
     s => ['Go down to 1,000 ft', 'Use less throttle and lower the nose a little', s.pos.y < 312]] },
   landing: { n: 'Landing practice', go: s => Learn.final(s), st: [
     s => [`Slow down below ${kt(s.vs * 1.75)} kt`, `Less throttle. Now ${kt(s.speed)} kt`, s.speed < s.vs * 1.75],
