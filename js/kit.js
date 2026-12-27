@@ -1,0 +1,77 @@
+'use strict';
+/* Small helpers: maths, seeded noise, and Bag, which merges coloured primitives into one mesh. */
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const hash2 = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const noise2 = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return lerp(lerp(hash2(X, Y), hash2(X + 1, Y), a), lerp(hash2(X, Y + 1), hash2(X + 1, Y + 1), a), b) * 2 - 1; };
+const fbm = (x, y) => noise2(x, y) * .55 + noise2(x * 2.1 + 9, y * 2.1) * .28 + noise2(x * 4.3, y * 4.3 + 5) * .17;
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+class Bag {
+  constructor() { this.p = []; this.n = []; this.c = []; this.u = []; }
+  get count() { return this.p.length / 3; }
+  /* add a geometry at x,y,z with euler rotation and scale; returns the [start, end) vertex range */
+  add(geo, color, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx, uv) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const m = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), V3(sx, sy, sz));
+    const nm = new THREE.Matrix3().getNormalMatrix(m), P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, v = V3(), c = new THREE.Color(color), s = this.count;
+    const flip = sx * sy * sz < 0;
+    for (let k = 0; k < P.count; k++) {
+      const i = flip ? k - k % 3 + [0, 2, 1][k % 3] : k;
+      v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
+      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
+      this.c.push(c.r, c.g, c.b);
+      if (uv) this.u.push(uv[0] + U.getX(i) * uv[2], uv[1] + U.getY(i) * uv[3]); else this.u.push(.02, .02);
+    }
+    return [s, this.count];
+  }
+  box(w, h, d, color, x, y, z, rx, ry, rz) { return this.add(GEO.box, color, x, y, z, rx, ry, rz, w, h, d); }
+  cyl(r, h, color, x, y, z, rx, ry, rz) { return this.add(GEO.cyl, color, x, y, z, rx, ry, rz, r, h, r); }
+  geo() {
+    const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.BufferAttribute(new Float32Array(a), n);
+    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('color', f(this.c, 3)); g.setAttribute('uv', f(this.u, 2));
+    return g;
+  }
+  mesh(mat, shadow = true) { const m = new THREE.Mesh(this.geo(), mat); m.castShadow = m.receiveShadow = shadow; return m; }
+}
+const GEO = {
+  box: new THREE.BoxGeometry(1, 1, 1).toNonIndexed(), cyl: new THREE.CylinderGeometry(1, 1, 1, 12).toNonIndexed(), cyl6: new THREE.CylinderGeometry(1, 1, 1, 6).toNonIndexed(),
+  cone: new THREE.ConeGeometry(1, 1, 8).toNonIndexed(), cone6: new THREE.ConeGeometry(1, 1, 6).toNonIndexed(), pyr: new THREE.ConeGeometry(.7071, 1, 4, 1).rotateY(Math.PI / 4).toNonIndexed(),
+  sph: new THREE.SphereGeometry(1, 14, 10).toNonIndexed(), ico: new THREE.IcosahedronGeometry(1, 0), dome: new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).toNonIndexed(),
+  prism: (() => { const s = new THREE.Shape([new THREE.Vector2(-.5, 0), new THREE.Vector2(.5, 0), new THREE.Vector2(0, 1)]); const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -.5); return g.index ? g.toNonIndexed() : g; })(),
+  sides: (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.setIndex([...Array(36).keys()].map(i => new THREE.BoxGeometry(1, 1, 1).index.array[i]).filter((_, i) => i < 12 || i >= 24)); return g.toNonIndexed(); })(),
+  caps: (() => { const g = new THREE.BoxGeometry(1, 1, 1); g.setIndex([...g.index.array].slice(12, 24)); return g.toNonIndexed(); })()
+};
+/* Fine detail for the ground: one small noise picture, laid over the colours at three sizes. joints > 0 adds the seams of concrete slabs, in metres. */
+const grain = (() => {
+  let tex; const make = () => {
+    const n = 256, e = document.createElement('canvas'); e.width = e.height = n; const g = e.getContext('2d'), im = g.createImageData(n, n), r = rng(41), A = new Float32Array(n * n); // layers of soft noise that repeat without a seam
+    for (const [k, w] of [[8, .3], [32, .3], [128, .4]]) { const L = Float32Array.from({ length: k * k }, () => r()); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const u = x * k / n, v = y * k / n, i = Math.floor(u), j = Math.floor(v), q = u - i, t = v - j, a = q * q * (3 - 2 * q), b = t * t * (3 - 2 * t), at = (p, o) => L[(o % k) * k + p % k]; A[y * n + x] += w * lerp(lerp(at(i, j), at(i + 1, j), a), lerp(at(i, j + 1), at(i + 1, j + 1), a), b); } }
+    A.forEach((v, i) => { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = clamp(v * 255, 0, 255); im.data[i * 4 + 3] = 255; }); g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(e); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+  };
+  return (m, amt, joints = 0, sand) => {
+    m.onBeforeCompile = s => {
+      s.uniforms.grainT = { value: tex ||= make() }; if (sand) s.uniforms.sandC = { value: new THREE.Color(sand) };
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vGp; uniform sampler2D grainT; uniform vec3 sandC;').replace('#include <color_fragment>', `#include <color_fragment>
+      { highp vec2 q = vGp.xz; float a = texture2D(grainT, q / 9.).r + texture2D(grainT, q.yx / 71. + .3).r * .9 + texture2D(grainT, q / 640. + .7).r * .8 - 1.35; ${sand ? 'diffuseColor.rgb = mix(sandC, diffuseColor.rgb, smoothstep(2.6, 3.7, vGp.y + a * 3.2));' : ''} diffuseColor.rgb *= 1. + a * ${amt.toFixed(2)};
+      ${joints ? `highp vec2 j = abs(fract(q / ${joints.toFixed(1)}) - .5) * ${joints.toFixed(1)}; float d = ${(joints / 2).toFixed(2)} - max(j.x, j.y), w = max(length(fwidth(q)), .04); diffuseColor.rgb *= 1. - .2 * (1. - smoothstep(.03, .03 + w, d)) * min(1., .12 / w);` : ''} }`);
+    }; m.customProgramCacheKey = () => `grain${amt}/${joints}/${sand ? 1 : 0}`; m.extensions = { derivatives: true }; return m;
+  };
+})();
+const MAT = {
+  flat: new THREE.MeshLambertMaterial({ vertexColors: true }),
+  plane: new THREE.MeshPhongMaterial({ vertexColors: true, side: THREE.DoubleSide, shininess: 60, specular: 0x445566 }),
+  glass: new THREE.MeshPhongMaterial({ color: 0x1d3a52, shininess: 140, specular: 0xffffff, emissive: 0xffd98a, emissiveIntensity: 0 }),
+  canopy: new THREE.MeshPhongMaterial({ color: 0x4a7088, shininess: 160, specular: 0xffffff, transparent: true, opacity: .32, depthWrite: false }),
+  glow: new THREE.MeshBasicMaterial({ vertexColors: true })
+};
+/* draw text on a canvas and return it as a texture */
+function textTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function fitText(g, s, x, y, max, px, font = 'Saira Condensed, Arial Narrow, sans-serif', w = 800) { do { g.font = `${w} ${px}px ${font}`; px -= 2; } while (g.measureText(s).width > max && px > 8); g.fillText(s, x, y); }
+function disposeTree(o) { o.traverse(m => { if (m.geometry && !m.userData.keepGeo) m.geometry.dispose(); if (m.material && m.userData.ownMat) { m.material.map?.dispose(); m.material.dispose(); } }); o.removeFromParent(); }
+const luma = hex => { const c = new THREE.Color(hex); return .3 * c.r + .59 * c.g + .11 * c.b; };
+const inkOn = hex => luma(hex) > .32 ? '#10202c' : '#ffffff';

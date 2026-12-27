@@ -1,0 +1,58 @@
+'use strict';
+/* Badges: long-term goals for everything in the game. [key, name, how, goal, value now, group] */
+const BADGES = [
+  ['land1', 'Wheels down', 'Land safely', 1, s => s.st.land || 0, 'Flying'], ['land50', 'Regular flyer', 'Land 50 times', 50, s => s.st.land || 0, 'Flying'], ['land250', 'Old hand', 'Land 250 times', 250, s => s.st.land || 0, 'Flying'],
+  ['soft10', 'Feather touch', 'Make 10 landings without damage in a row', 10, s => s.st.row || 0, 'Flying'], ['night', 'Night owl', 'Land 10 times at night', 10, s => s.st.night || 0, 'Flying'], ['storm', 'Storm rider', 'Land 5 times in a thunderstorm', 5, s => s.st.storm || 0, 'Flying'], ['water', 'Splashdown', 'Land on water 10 times in a seaplane', 10, s => s.st.water || 0, 'Flying'],
+  ['km', 'Round the world', 'Fly 40,000 km on the dial, 1 game km counts as 20', 2000, s => s.st.km || 0, 'Flying'], ['ocean', 'Ocean crosser', 'Land on the Meridia mainland', 1, s => s.st.far || 0, 'Flying'], ['trick', 'Show-off', 'Do 25 rolls or loops', 25, s => s.st.trick || 0, 'Flying'], ['jump', 'Leap of faith', 'Jump out and land under your parachute', 1, s => s.st.chute || 0, 'Flying'],
+  ['dare9', 'Steady hands', 'Win 9 stars in landing challenges', 9, s => Dares.stars(s), 'Flying'], ['dare36', 'Landing legend', 'Win 36 stars in landing challenges', 36, s => Dares.stars(s), 'Flying'],
+  ['fog', 'Fog pilot', 'Land 5 times in thick fog', 5, s => s.st.fog || 0, 'Flying'], ['push', 'Backwards', 'Get pushed back 10 times', 10, s => s.st.push || 0, 'Flying'],
+  ['saved', 'Lifesaver', 'Bring 40 people away from the volcano', 40, s => s.st.saved || 0, 'Flying'], ['eye', 'Storm chaser', 'Fly through the eye of a hurricane', 1, s => s.st.eye || 0, 'Flying'],
+  ['job10', 'Open for business', 'Finish 10 jobs', 10, () => Biz.jobs(), 'Airline'], ['job100', 'Trusted name', 'Finish 100 jobs', 100, () => Biz.jobs(), 'Airline'], ['mis300', 'Every last one', 'Finish all 300 career missions', 300, s => s.done.length, 'Airline'], ['pl5', 'Small fleet', 'Own 5 planes', 5, () => Biz.owned().length, 'Airline'], ['pl15', 'Real airline', 'Own 15 planes', 15, () => Biz.owned().length, 'Airline'], ['pl39', 'Collector', 'Own every plane', PLANES.length, () => Biz.owned().length, 'Airline'],
+  ['rep', 'Legendary', 'Reach a reputation of 95', 95, s => Math.floor(s.biz?.rep || 0), 'Airline'], ['lic', 'Fully licensed', 'Earn every pilot licence', Object.keys(COURSES).length, s => Object.values(s.rat || {}).filter(Boolean).length, 'Airline'], ['meal', 'Five-star service', 'Finish 3 meal services', 3, s => s.st.meal || 0, 'Airline'], ['sar', 'Guardian', 'Finish 5 rescues', 5, s => s.st.sar || 0, 'Airline'],
+  ['isl', 'Open skies', 'Open all nine home islands', HOME, s => s.lic.slice(0, HOME).filter(Boolean).length, 'Exploring'], ['s10', 'Sightseer', 'Find 10 sights', 10, s => Object.keys(s.sights || {}).length, 'Exploring'], ['s33', 'Seen it all', 'Find every sight', SIGHTS.length, s => Object.keys(s.sights || {}).length, 'Exploring'], ['road', 'Road trip', 'Drive 50 km', 50, s => s.st.drive || 0, 'Exploring'], ['air', 'Not a plane', 'Stay in the air for 2 seconds in a car', 2, s => s.st.air || 0, 'Exploring'],
+  ['home', 'Home sweet home', 'Buy a house', 1, s => Object.keys(s.home || {}).length, 'Exploring'], ['nights', 'Early bird', 'Sleep in your own bed 5 times', 5, s => s.st.nights || 0, 'Exploring'],
+  ['gig', 'Local hero', 'Finish 15 jobs by car', 15, s => s.st.gigs || 0, 'Exploring'], ['gold', 'Gold rush', 'Win 5 gold medals in time trials', 5, s => Object.keys(s.trials || {}).filter(i => Gigs.medal(+i) === 3).length, 'Exploring'], ['hello', 'Friendly face', 'Talk to 25 people', 25, s => s.st.hello || 0, 'Exploring'], ['photo', 'Photographer', 'Take 10 photos', 10, s => s.st.photo || 0, 'Exploring'],
+  ['xmas', 'Santa\'s helper', 'Finish 5 Christmas jobs', 5, s => s.st.xmas || 0, 'Exploring'], ['santa', 'Ho ho ho', 'Fly beside Santa\'s sleigh at Christmas', 1, s => s.st.santa || 0, 'Exploring']
+];
+const Badge = {
+  KEYS: ['land', 'row', 'night', 'storm', 'water', 'km', 'far', 'trick', 'chute', 'meal', 'sar', 'drive', 'air', 'gigs', 'trials', 'hello', 'photo', 'xmas', 'santa', 'nights', 'saved', 'eye', 'fog', 'push'], t: 0,
+  add(k, n = 1) { if (!S || G.drill || G.sandbox && k !== 'photo') return; const o = S.st ||= {}; o[k] = (o[k] || 0) + n; }, top(k, n) { if (!S || G.drill || G.sandbox) return; const o = S.st ||= {}; o[k] = Math.max(o[k] || 0, n); },
+  landed(sh, r, g, ap) { if (G.sandbox || G.drill) return; Badge.add('land'); if (r.pct) S.st.row = 0; else if ((S.st.row || 0) < 10) Badge.add('row'); if (isNight()) Badge.add('night'); if ((W.local || W.wx) === 'Thunderstorm') Badge.add('storm'); if (g.type === 'water' && sh.p.sea) Badge.add('water'); if (regOf(ap) === 2) Badge.add('far'); },
+  prize: () => Math.max(100, Math.round(Gigs.best() * .5 / 10) * 10),
+  update(dt) { // flown and driven distance, and a look at the list now and then
+    if (!S || G.mode === 'menu' || G.drill || G.sandbox) return; const s = G.ship, v = G.car; if (G.mode === 'plane' && s && !s.onGround) Badge.add('km', s.speed * dt / 1000 * Math.max(1, Auto.rate || 1)); else if (v) { Badge.add('drive', Math.abs(v.v) * dt / 1000); if (v.air) Badge.top('air', v.airT || 0); }
+    if ((Badge.t -= dt) > 0 || UI.scr || G.crash) return; Badge.t = 1.5; S.st ||= {};
+    if (!S.badges) { // an airline from before there were badges: count what it already did, all at once
+      S.badges = {}; S.st.land = Math.max(S.st.land || 0, Biz.jobs()); let n = 0; for (const [k, , , goal, val] of BADGES) if (val(S) >= goal) { S.badges[k] = 1; n++; } if (n) { const p = Badge.prize(); Game.pay(p); Biz.log('Badges earned so far', p); UI.stunt(`${plural(n, 'badge')} already earned`, `Bonus ${fmt(p)}. See the tablet`, 4200); Game.save(); return; }
+    }
+    const B = S.badges; for (const [k, n, , goal, val] of BADGES) if (!B[k] && val(S) >= goal) { B[k] = 1; const p = Badge.prize(); Game.pay(p); Biz.log(`Badge: ${n}`, p); SFX.stamp(); UI.stunt(`Badge: ${n}`, `Bonus ${fmt(p)}`, 3200); Game.save(); break; }
+  }
+};
+Object.assign(UI.pages, {
+  badges() {
+    const B = S.badges || {}; S.st ||= {}; UI.act = { x: () => UI.show('tablet') }; const near = BADGES.filter(b => !B[b[0]]).sort((a, b) => b[4](S) / b[3] - a[4](S) / a[3])[0];
+    const card = ([k, n, d, g, f]) => { const v = Math.min(g, f(S)), u = v / g; return `<div class="bdg ${B[k] ? 'ok' : ''}"><i aria-hidden="true">${B[k] ? '★' : '☆'}</i><div><b>${esc(n)}</b><span>${esc(d)}</span>${B[k] ? '' : `<em><u style="width:${u * 100}%"></u></em><small>${k === 'km' ? `${Math.round(v * 20).toLocaleString('en-US')} of 40,000 km` : `${Math.floor(v * 10) / 10} of ${g}`}</small>`}</div></div>`; };
+    return `<div class="sheet"><header><div><h2>Badges</h2><p>${BADGES.filter(b => B[b[0]]).length} of ${BADGES.length} earned${G.sandbox ? '. Badges do not count in the sandbox' : `. Each new one pays ${fmt(Badge.prize())}`}</p></div><button data-a="x">Back</button></header><div>${near ? `<h3>Closest to finishing</h3><div class="bds">${card(near)}</div>` : ''}${[...new Set(BADGES.map(b => b[5]))].map(g => `<h3>${g}</h3><div class="bds">${BADGES.filter(b => b[5] === g).map(card).join('')}</div>`).join('')}</div></div>`;
+  }
+});
+/* photo mode: the game stands still, the camera moves freely */
+const Photo = {
+  on: 0,
+  open() {
+    if (G.mode === 'menu' || G.crash || WM.on && WM.close()) return; UI.show(null); G.paused = true; Photo.on = 1; document.body.classList.add('pho'); if (document.pointerLockElement) { UI.unlock = 1; document.exitPointerLock(); } const s = G.ship, foot = G.mode === 'foot', at = Photo.at = foot ? G.player.pos.clone().setY(G.player.pos.y + 1.2) : s.pos.clone(), L = foot ? G.car ? 7 : 4.5 : Math.max(s.p.len, s.p.span) * 1.3 + 4, yaw = foot ? G.player.yaw : s.heading; Object.assign(Photo, { yaw: yaw + 2.5, pitch: .18, d: L, L, fov: 50, up: 0, t: W.t, me: 1, near0: camera.near, fov0: camera.fov }); let e = $('photo'); if (!e) e = Photo.build(); e.hidden = false; e.classList.remove('shot'); e.querySelector('[data-r=t]').value = W.t; e.querySelector('[data-r=fov]').value = 50;
+  },
+  build() {
+    const e = document.createElement('div'); e.id = 'photo'; e.innerHTML = '<div class="pc"><button data-p="x">Back</button><label>Time of day<input type="range" data-r="t" min="0" max="24" step=".1"></label><label>Lens<input type="range" data-r="fov" min="18" max="85" step="1"></label><button data-p="snap" class="go">Take photo</button></div><p>Drag to look around, pinch or scroll to move closer</p><div class="ps"><img alt="Your photo"><div><a download="airline-sim-photo.jpg"><button data-p="save" class="go">Save</button></a><button data-p="again">Take another</button><button data-p="x">Back to the game</button><p>If Save does nothing, hold your finger on the photo (or right-click it) and save it from there.</p></div></div>'; document.body.append(e);
+    const P = new Map(); let gap = 0; e.addEventListener('pointerdown', v => { if (v.target !== e) return; P.set(v.pointerId, [v.clientX, v.clientY]); gap = 0; try { e.setPointerCapture(v.pointerId); } catch { } }); const off = v => { P.delete(v.pointerId); gap = 0; }; e.addEventListener('pointerup', off); e.addEventListener('pointercancel', off);
+    e.addEventListener('pointermove', v => { const o = P.get(v.pointerId); if (!o) return; const dx = v.clientX - o[0], dy = v.clientY - o[1]; P.set(v.pointerId, [v.clientX, v.clientY]); if (P.size > 1) { const [a, b] = [...P.values()], g = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) Photo.zoom(gap / g); gap = g; Photo.up = clamp(Photo.up + dy * Photo.d * .0012, -Photo.L * .5, Photo.L); return; } Photo.yaw -= dx * .006; Photo.pitch = clamp(Photo.pitch + dy * .005, -1.2, 1.45); }); e.addEventListener('wheel', v => { v.preventDefault(); Photo.zoom(1 + clamp(v.deltaY, -80, 80) * .0015); }, { passive: false });
+    e.querySelectorAll('input').forEach(i => i.oninput = () => { if (i.dataset.r === 't') W.t = +i.value % 24; else Photo.fov = +i.value; }); e.querySelectorAll('[data-p]').forEach(b => b.onclick = v => { SFX.init(); const k = b.dataset.p; if (k === 'x') Photo.close(); if (k === 'snap') Photo.snap(); if (k === 'again') e.classList.remove('shot'); }); return e;
+  },
+  zoom(k) { Photo.d = clamp(Photo.d * k, Photo.L * .35, Photo.L * 9); },
+  /* called in place of the usual camera while the mode is open */
+  cam() {
+    const p = Photo, c = camera, cp = Math.cos(p.pitch), a = p.at; c.position.set(a.x + Math.sin(p.yaw) * cp * p.d, a.y + p.up + Math.sin(p.pitch) * p.d, a.z + Math.cos(p.yaw) * cp * p.d); c.position.y = Math.max(c.position.y, Math.max(0, groundAt(c.position.x, c.position.z).y) + .5); c.up.set(0, 1, 0); c.clearViewOffset?.(); c.near = .3; c.fov = innerHeight > innerWidth ? Math.min(100, p.fov * 1.3) : p.fov; c.lookAt(a.x, a.y + p.up, a.z); c.updateProjectionMatrix(); if (cockpit) cockpit.visible = false; if (G.ship) G.ship.model.visible = true;
+  },
+  snap() { Game.frame(0); Game.draw(); let u; try { u = renderer.domElement.toDataURL('image/jpeg', .92); } catch { return UI.toast('This browser does not allow photos', 'bad'); } const e = $('photo'); e.querySelector('img').src = u; e.querySelector('a').href = u; e.classList.add('shot'); SFX.noise(.06, 4000, .8, .25); SFX.click(); if (S.st && !(performance.now() < Photo.w)) { Badge.add('photo'); Photo.w = performance.now() + 1500; } },
+  close() { if (!Photo.on) return; Photo.on = 0; W.t = Photo.t; const e = $('photo'); e.hidden = true; e.querySelector('img').removeAttribute('src'); document.body.classList.remove('pho'); camera.fov = Photo.fov0; camera.updateProjectionMatrix(); G.paused = false; UI.tracker(); }
+};
+Xmas.init();
