@@ -66,7 +66,7 @@ const CARS = {
     const pts = []; for (let i = 0; i <= 16; i++) { const v = q(i / 16); pts.push([...v, i ? pts[i - 1][2] + Math.hypot(v[0] - pts[i - 1][0], v[1] - pts[i - 1][1]) : 0]); } return { pts, L: pts[16][2], slow: back ? 3 : e.dx === n.dx && e.dz === n.dz ? 99 : 5.5 };
   },
   step(A, dt) {
-    const C = A.cars, a = A.a, sl = a.slope || 0, L = toLocal(a, G.focus.x, G.focus.z, CARS.v1 ||= V3()), px = L.x, pz = L.z, foot = G.mode === 'foot' && !G.player.sky, py = G.player ? G.player.pos.y - a.el - sl * pz : 1e9, s = G.ship, S1 = s && !s.dead ? toLocal(a, s.pos.x, s.pos.z, CARS.v2 ||= V3()) : null, sy = s ? s.pos.y - s.p.gh - a.el - (S1 ? sl * S1.z : 0) : 0;
+    const C = A.cars, a = A.a, sl = a.slope || 0, L = toLocal(a, G.focus.x, G.focus.z, CARS.v1 ||= V3()), px = C.ex = L.x, pz = C.ez = L.z; C.skin = A.skin?.b && A.skin; const foot = G.mode === 'foot' && !G.player.sky, py = G.player ? G.player.pos.y - a.el - sl * pz : 1e9, s = G.ship, S1 = s && !s.dead ? toLocal(a, s.pos.x, s.pos.z, CARS.v2 ||= V3()) : null, sy = s ? s.pos.y - s.p.gh - a.el - (S1 ? sl * S1.z : 0) : 0;
     C.t += dt; const go = CARS.green(C), st = C.t % 20, on = st < 8 ? 0 : st < 10 ? 1 : st < 18 ? 2 : 3; C.sig.forEach((m, i) => m && (m.visible = i === on));
     for (const c of C.list) {
       if (c.fling) { CARS.tumble(c, dt, C); continue; }
@@ -107,7 +107,7 @@ const CARS = {
     let x, z, yaw; if (c.turn) { const { pts } = c.turn.path, u = Math.min(c.turn.u, c.turn.path.L - .001); let i = 1; while (i < 16 && pts[i][2] < u) i++; const p = pts[i - 1], q = pts[i], k = (u - p[2]) / Math.max(.001, q[2] - p[2]); x = lerp(p[0], q[0], k); z = lerp(p[1], q[1], k); yaw = Math.atan2(p[0] - q[0], p[1] - q[1]); }
     else { const e = c.e; x = e.a.x + e.dx * c.s - e.dz * LANE; z = e.a.z + e.dz * c.s + e.dx * LANE; yaw = Math.atan2(-e.dx, -e.dz); }
     let d = yaw - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw = dt > 0 && dt < 5 ? c.yaw + d * (1 - Math.exp(-dt * 12)) : yaw; c.x = x; c.z = z;
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), h = c.K.l * .32, y0 = C.gy(x + fx * h, z + fz * h) ?? c.y, y1 = C.gy(x - fx * h, z - fz * h) ?? c.y; c.y = (y0 + y1) / 2 + .15; c.pitch = Math.atan2(y0 - y1, 2 * h);
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), h = c.K.l * .32, y0 = C.gy(x + fx * h, z + fz * h) ?? c.y, y1 = C.gy(x - fx * h, z - fz * h) ?? c.y; c.y = (y0 + y1) / 2 + .15; c.pitch = Math.atan2(y0 - y1, 2 * h); c.roll = 0; if (C.skin && Math.hypot(x - C.ex, z - C.ez) < 220) { const y = Skin.sit(c, (u, w) => { const t = C.skin.top(u, w, 1e9); return t > -1e8 ? t : (C.gy(u, w) ?? c.y); }, c.K, x, z, c.yaw); if (Math.abs(y - c.y) < 2) { c.y = y; c.pitch = c.sp; c.roll = c.sr; } }
     const b = c.block, cs = Math.abs(fz), sn = Math.abs(fx); b.x = x; b.y = c.y; b.z = z; b.w = c.K.w * cs + c.K.l * sn; b.d = c.K.l * cs + c.K.w * sn;
   },
   /* the soft dark patch under a car, or anything else that stands on the ground */
@@ -116,7 +116,7 @@ const CARS = {
   },
   draw(C, A) {
     const m = CARS.m ||= new THREE.Matrix4(), q = CARS.q ||= new THREE.Quaternion(), e = CARS.e ||= new THREE.Euler(0, 0, 0, 'YXZ'), p = CARS.p ||= V3(), one = CARS.one ||= V3(1, 1, 1); let n = 0; CARS.m2 ||= new THREE.Matrix4(); CARS.p2 ||= V3(); CARS.s2 ||= V3(); CARS.q0 ||= new THREE.Quaternion();
-    const E = toLocal(A.a, camera.position.x, camera.position.z, CARS.v3 ||= V3()), eh = camera.position.y - A.a.el, R = [55, 80, 110][SET.quality] ?? 80; for (const s of C.sets) { let nb = 0, nf = 0; s.cs.forEach((c, i) => { q.setFromEuler(e.set(c.pitch, c.yaw, 0)); m.compose(p.set(c.x, c.y, c.z), q, one); const M = Math.hypot(c.x - E.x, c.y - eh, c.z - E.z) < R ? s.body : s.far, k = M === s.body ? nb++ : nf++; M.setMatrixAt(k, m); M.setColorAt(k, c.tint); s.lamp.setMatrixAt(i, m); if (c.fling) m.makeScale(0, 0, 0); C.beam.setMatrixAt(n, m); C.shade.setMatrixAt(n++, m.multiply(CARS.m2.compose(CARS.p2.set(0, .03, 0), CARS.q0, CARS.s2.set(c.K.w * 1.3, 1, c.K.l * 1.12)))); }); s.body.count = nb; s.far.count = nf; s.body.instanceMatrix.needsUpdate = s.far.instanceMatrix.needsUpdate = s.lamp.instanceMatrix.needsUpdate = s.body.instanceColor.needsUpdate = s.far.instanceColor.needsUpdate = true; }
+    const E = toLocal(A.a, camera.position.x, camera.position.z, CARS.v3 ||= V3()), eh = camera.position.y - A.a.el, R = [55, 80, 110][SET.quality] ?? 80; for (const s of C.sets) { let nb = 0, nf = 0; s.cs.forEach((c, i) => { q.setFromEuler(e.set(c.pitch, c.yaw, c.roll || 0)); m.compose(p.set(c.x, c.y, c.z), q, one); const M = Math.hypot(c.x - E.x, c.y - eh, c.z - E.z) < R ? s.body : s.far, k = M === s.body ? nb++ : nf++; M.setMatrixAt(k, m); M.setColorAt(k, c.tint); s.lamp.setMatrixAt(i, m); if (c.fling) m.makeScale(0, 0, 0); C.beam.setMatrixAt(n, m); C.shade.setMatrixAt(n++, m.multiply(CARS.m2.compose(CARS.p2.set(0, .03, 0), CARS.q0, CARS.s2.set(c.K.w * 1.3, 1, c.K.l * 1.12)))); }); s.body.count = nb; s.far.count = nf; s.body.instanceMatrix.needsUpdate = s.far.instanceMatrix.needsUpdate = s.lamp.instanceMatrix.needsUpdate = s.body.instanceColor.needsUpdate = s.far.instanceColor.needsUpdate = true; }
     C.beam.instanceMatrix.needsUpdate = C.shade.instanceMatrix.needsUpdate = true;
   }
 };

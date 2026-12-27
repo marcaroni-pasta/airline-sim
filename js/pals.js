@@ -78,7 +78,7 @@ const Pals = {
   state(now) {
     const s = UI.pv ? UI.real : G.ship, p = G.player, md = UI.hmode || G.mode, r = v => Math.round(v * 1000) / 1000, m = md === 'menu' ? 0 : G.ride ? 5 : md === 'plane' ? 1 : p.sky === 1 ? 3 : p.sky ? 4 : Shops.in ? 5 : 2, own = s.own || {}, o = { k: 's', n: Pals.n = (Pals.n || 0) + 1, t: Math.round(now), m, p: [r(s.pos.x), r(s.pos.y), r(s.pos.z)], q: [r(s.q.x), r(s.q.y), r(s.q.z), r(s.q.w)], v: [0, 0, 0], i: s.p.i, l: own.liv || 0, d: own.dec ? 1 : 0, a: [r(s.rpm || 0), s.p.fixed ? 1 : r(s.gearK), s.lights | 0, r(s.thr), s.onGround ? 1 : 0], z: G.paused || document.hidden ? 1 : 0, x: s.dead || G.crash || G.bail?.lost ? 1 : 0 };
     if (!G.paused && (md === 'plane' || G.bail)) { o.v = [r(s.vel.x), r(s.vel.y), r(s.vel.z)]; } if (md === 'foot' && !G.car && !Shops.in) o.g = [r(p.pos.x), r(p.pos.y), r(p.pos.z), r(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), r(p.speed || 0)];
-    if (md === 'foot' && G.car) { const c = G.car, wr = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)), own = c.D.n === 'car you bought' && S.town?.c?.[S.town.d]; o.c = { k: c.k, o: own ? own.c : -1, p: [r(c.pos.x), r(c.pos.y), r(c.pos.z), r(c.pitch), r(wr), r(c.roll)] }; } return o;
+    if (md === 'foot' && G.car) { const c = G.car, wr = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)), own = c.D.n === 'car you bought' && S.town?.c?.[S.town.d]; o.c = { k: c.k, o: own ? own.c : -1, p: [r(c.pos.x), r(c.g.position.y), r(c.pos.z), r(c.g.rotation.x), r(wr), r(c.g.rotation.z)] }; } return o;
   },
   /* ---- every frame ---- */
   tick(dt) {

@@ -1,6 +1,37 @@
 'use strict';
 /* Country roads: every airport on an island is joined to the others and to the sights. A cheapest-path search over the
    terrain grid keeps them off steep ground, and they cross water on low bridges. */
+/* the paved surfaces exactly as they are drawn, so that wheels and shoes stand on them and not in them. A list of four-sided pieces
+   in world metres, found again through a small table of 12 metre squares */
+class Skin {
+  constructor() { this.p = new Nums(); }
+  add(a, b, c, d) { this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); }
+  /* m: from local to world metres, when the pieces were given in local ones */
+  done(m) {
+    const P = this.p = this.p.out, n = this.n = P.length / 12; if (m) for (let i = 0, v = V3(); i < P.length; i += 3) { v.set(P[i], P[i + 1], P[i + 2]).applyMatrix4(m); P[i] = v.x; P[i + 1] = v.y; P[i + 2] = v.z; }
+    const S = this.S = 1 << Math.max(4, Math.ceil(Math.log2(n + 1))), T = this.T = new Uint32Array(S + 1), B = this.b = [1e9, 1e9, -1e9, -1e9], each = f => { for (let i = 0; i < n; i++) { const k = i * 12, x0 = Math.min(P[k], P[k + 3], P[k + 6], P[k + 9]), x1 = Math.max(P[k], P[k + 3], P[k + 6], P[k + 9]), z0 = Math.min(P[k + 2], P[k + 5], P[k + 8], P[k + 11]), z1 = Math.max(P[k + 2], P[k + 5], P[k + 8], P[k + 11]); B[0] = Math.min(B[0], x0); B[1] = Math.min(B[1], z0); B[2] = Math.max(B[2], x1); B[3] = Math.max(B[3], z1); for (let a = Math.floor(x0 / 12); a <= Math.floor(x1 / 12); a++) for (let b = Math.floor(z0 / 12); b <= Math.floor(z1 / 12); b++) f(this.key(a, b), i); } };
+    each(k => T[k + 1]++); for (let i = 0; i < S; i++) T[i + 1] += T[i]; const at = T.slice(0, S), L = this.L = new Uint32Array(T[S]); each((k, i) => { L[at[k]++] = i; }); return this;
+  }
+  key(a, b) { return (Math.imul(a, 73856093) ^ Math.imul(b, 19349663)) >>> 0 & this.S - 1; }
+  /* the highest piece over a point that is not above y */
+  top(x, z, y) {
+    const B = this.b, P = this.p; let t = -1e9; if (x < B[0] || z < B[1] || x > B[2] || z > B[3]) return t; const k = this.key(Math.floor(x / 12), Math.floor(z / 12));
+    for (let j = this.T[k]; j < this.T[k + 1]; j++) { const o = this.L[j] * 12; for (let q = 0; q < 2; q++) { const b = o + 3, A = q ? o + 6 : o, C = q ? o + 9 : o + 6, x0 = P[A], z0 = P[A + 2], ux = P[b] - x0, uz = P[b + 2] - z0, vx = P[C] - x0, vz = P[C + 2] - z0, D = ux * vz - uz * vx; if (Math.abs(D) < 1e-6) continue; const px = x - x0, pz = z - z0, s = (px * vz - pz * vx) / D, r = (ux * pz - uz * px) / D; if (s < -.001 || r < -.001 || s + r > 1.002) continue; const h = P[A + 1] + (P[b + 1] - P[A + 1]) * s + (P[C + 1] - P[A + 1]) * r; if (h <= y && h > t) t = h; } }
+    return t;
+  }
+  /* of every street, lane, road and bridge that is there now */
+  static at(x, z, y) { let t = -1e9; const v = Skin.v ||= V3(); for (const A of live.values()) if (A.skin?.b) { toLocal(A.a, x, z, v); const e = A.a.el + (A.a.slope || 0) * v.z; t = Math.max(t, A.skin.top(v.x, v.z, y - e) + e); } for (const R of Roads.L) if (R?.g && R.skin) t = Math.max(t, R.skin.top(x, z, y)); for (const P of Burbs.L) if (P?.g && P.skin) t = Math.max(t, P.skin.top(x, z, y)); return t; }
+  /* put a car down on all four wheels. h: height of the surface at a point. Gives the height of its middle, and the slopes in o.sp and o.sr */
+  static sit(o, h, K, x, z, yaw, k = 1) {
+    const s = Math.sin(yaw), c = Math.cos(yaw), l = K.l * .31, w = K.w * .43, a = h(x - s * l - c * w, z - c * l + s * w), b = h(x - s * l + c * w, z - c * l - s * w), d = h(x + s * l - c * w, z + c * l + s * w), e = h(x + s * l + c * w, z + c * l - s * w);
+    o.sp = lerp(o.sp || 0, clamp(Math.atan2(a + b - d - e, l * 4), -.7, .7), k); o.sr = lerp(o.sr || 0, clamp(Math.atan2(b + e - a - d, w * 4), -.5, .5), k); const p = Math.tan(o.sp) * l, r = Math.tan(o.sr) * w; return Math.max(a - p + r, b - p - r, d + p + r, e + p - r);
+  }
+  /* cuts a piece smaller where the ground would come through it. g: height of the surface at a point, or null */
+  static drape(a, b, c, d, g, put, n = 0) {
+    const mid = (u, v) => { const x = (u[0] + v[0]) / 2, z = (u[2] + v[2]) / 2, y = (u[1] + v[1]) / 2, t = g(x, z) ?? y; return [x, Math.max(y, t), z, t - y]; }, m = mid(a, d), n1 = mid(b, c); if (n1[1] > m[1]) { m[1] = n1[1]; m[3] = Math.max(m[3], n1[3]); } const ab = mid(a, b), cd = mid(c, d), ac = mid(a, c), bd = mid(b, d); if (n > 3 || Math.max(m[3], ab[3], cd[3], ac[3], bd[3]) < .07) return put([a, b, c, d]);
+    Skin.drape(a, ab, ac, m, g, put, n + 1); Skin.drape(ab, b, m, bd, g, put, n + 1); Skin.drape(ac, m, c, cd, g, put, n + 1); Skin.drape(m, bd, cd, d, g, put, n + 1);
+  }
+}
 const Roads = {
   L: [], HALF: 4.4, DECK: 5, STEP: 6,
   /* where a road leaves the airport's own streets, in the airport's local metres */
@@ -44,20 +75,15 @@ deck(x, z, y) {
   },
   /* the drawn road for one island, built when somebody comes near */
   mesh(isl) {
-    const R = Roads.get(isl), I = ISLANDS[isl], pos = new Nums(), col = new Nums(), ly = new Nums(), c = new THREE.Color(), icy = I.theme === 'frost', road = icy ? 0x6c7780 : I.theme === 'coral' ? 0x8b7f66 : 0x666661, walk = icy ? 0xdfe9ef : 0x8b8371, b = new Bag(), quad = (P, hex) => { c.set(hex); const l = hex === road ? (I.theme === 'coral' ? 6 : 0) : hex === walk ? 6 : 13; for (const i of [0, 1, 2, 2, 1, 3]) { pos.push(P[i][0] - I.x, P[i][1], P[i][2] - I.z); col.push(c.r, c.g, c.b); ly.push(l); } };
+    const R = Roads.get(isl), I = ISLANDS[isl], pos = new Nums(), col = new Nums(), ly = new Nums(), c = new THREE.Color(), icy = I.theme === 'frost', road = icy ? 0x6c7780 : I.theme === 'coral' ? 0x8b7f66 : 0x666661, walk = icy ? 0xdfe9ef : 0x8b8371, b = new Bag(), skin = new Skin(), quad = (P, hex) => { if (hex === road || hex === walk) skin.add(...P); c.set(hex); const l = hex === road ? (I.theme === 'coral' ? 6 : 0) : hex === walk ? 6 : 13; for (const i of [0, 1, 2, 2, 1, 3]) { pos.push(P[i][0] - I.x, P[i][1], P[i][2] - I.z); col.push(c.r, c.g, c.b); ly.push(l); } };
     const at = (p, o, up) => { const x = p[0] - p[5] * o, z = p[2] + p[4] * o; return [x, Math.max(p[3] ? p[1] : -1, Roads.ground(x, z)) + up, z]; }, taken = new Set();
-    /* a piece of road, cut smaller where a ridge of the hill would poke through it */
-    const lay = (a, b, d, e, up, hex, n) => {
-      const mid = (u, v) => { const m = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2], t = Roads.ground(m[0], m[2]) + up; m.e = t - m[1]; if (m.e > 0) m[1] = t; return m; }, ad = mid(a, d), be = mid(b, e), c0 = mid(ad, be);
-      if (n > 2 || Math.max(ad.e, be.e, c0.e) < .1) return quad([a, b, d, e], hex); if (n === 1 && Math.abs(a[0] - b[0]) + Math.abs(a[2] - b[2]) > 1) { const ab = mid(a, b), de = mid(d, e), m = c0; lay(a, ab, ad, m, up, hex, 2); lay(ab, b, m, be, up, hex, 2); lay(ad, m, d, de, up, hex, 2); lay(m, be, de, e, up, hex, 2); return; }
-      lay(a, b, ad, be, up, hex, n + 1); lay(ad, be, d, e, up, hex, n + 1);
-    };
+    const lay = (a, b, d, e, up, hex) => Skin.drape(a, b, d, e, (x, z) => Roads.ground(x, z) + up, P => quad(P, hex));
     R.paths.forEach((path, j) => { for (let i = 1; i < path.length; i++) {
-      const p = path[i - 1], q = path[i], hi = p[3] && q[3], up = .2 + j * .004, B = [-4.15, -3.95, 0, 3.95, 4.15]; for (let k = p[3] || q[3] ? 0 : 1; k < (p[3] || q[3] ? 4 : 3); k++) lay(at(p, B[k], up), at(p, B[k + 1], up), at(q, B[k], up), at(q, B[k + 1], up), up, k === 0 || k === 3 ? walk : road, 0);
-      if (i % 3 === 1) lay(at(p, -.12, up + .05), at(p, .12, up + .05), at(q, -.12, up + .05), at(q, .12, up + .05), up + .05, 0xf2e9c8, 0);
+      const p = path[i - 1], q = path[i], hi = p[3] && q[3], up = .2 + j * .004, B = [-4.15, -3.95, 0, 3.95, 4.15]; for (let k = p[3] || q[3] ? 0 : 1; k < (p[3] || q[3] ? 4 : 3); k++) lay(at(p, B[k], up), at(p, B[k + 1], up), at(q, B[k], up), at(q, B[k + 1], up), up, k === 0 || k === 3 ? walk : road);
+      if (i % 3 === 1) lay(at(p, -.12, up + .05), at(p, .12, up + .05), at(q, -.12, up + .05), at(q, .12, up + .05), up + .05, 0xf2e9c8);
       if (hi) { const gx = (p[0] + q[0]) / 2, gz = (p[2] + q[2]) / 2, t = Roads.ground(gx, gz), y = (p[1] + q[1]) / 2, yaw = Math.atan2(-(q[0] - p[0]), -(q[2] - p[2])), L = Math.hypot(q[0] - p[0], q[2] - p[2]) + .5, pt = Math.atan2(q[1] - p[1], L); b.add(GEO.box, 0xb9bdbb, gx - I.x, y - .4, gz - I.z, pt, yaw, 0, 9.4, .9, L); for (const s of [-1, 1]) { const ox = -p[5] * s * 4.5, oz = p[4] * s * 4.5; b.add(GEO.box, 0xe8ebea, gx - I.x + ox, y + .95, gz - I.z + oz, pt, yaw, 0, .18, .16, L); if (i % 2) b.add(GEO.box, 0xe8ebea, p[0] - I.x + ox, p[1] + .55, p[2] - I.z + oz, 0, yaw, 0, .16, .95, .16); } if (i % 5 === 2 && y - t > 1.6) for (const s of [-1, 1]) b.add(GEO.cyl6, 0xa2a7a6, gx - I.x - p[5] * s * 3, (y - .8 + Math.max(t, -14)) / 2, gz - I.z + p[4] * s * 3, 0, 0, 0, .7, y - .8 - Math.max(t, -14), .7); }
     } });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', f32(pos, 3)); g.setAttribute('color', f32(col, 3)); g.setAttribute('lay', f32(ly, 1)); g.computeVertexNormals(); { const N = g.attributes.normal.array; for (let i = 0; i < N.length; i += 3) if (N[i + 1] < 0) { N[i] *= -1; N[i + 1] *= -1; N[i + 2] *= -1; } } slim(g); const m = new THREE.Mesh(g, MAT.street ||= Gfx.ground({ mat: { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } })), G2 = new THREE.Group(); m.receiveShadow = true; G2.add(m); if (b.count) G2.add(b.mesh(MAT.flat)); G2.position.set(I.x, 0, I.z); G2.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(G2); R.g = G2; return G2;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', f32(pos, 3)); g.setAttribute('color', f32(col, 3)); g.setAttribute('lay', f32(ly, 1)); g.computeVertexNormals(); { const N = g.attributes.normal.array; for (let i = 0; i < N.length; i += 3) if (N[i + 1] < 0) { N[i] *= -1; N[i + 1] *= -1; N[i + 2] *= -1; } } slim(g); const m = new THREE.Mesh(g, MAT.street ||= Gfx.ground({ mat: { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } })), G2 = new THREE.Group(); m.receiveShadow = true; G2.add(m); if (b.count) G2.add(b.mesh(MAT.flat)); G2.position.set(I.x, 0, I.z); G2.traverse(o => { o.matrixAutoUpdate = false; o.updateMatrix(); }); scene.add(G2); R.skin = skin.done(); R.g = G2; return G2;
   },
   /* small maps that say how far away the nearest road, farm track and house is: one of the whole island, and a finer one round the player. The land shader uses them for grass verges, worn edges and fields that stop at the road */
   fill(m, list, x0, z0, w, h, n) {
@@ -80,6 +106,6 @@ deck(x, z, y) {
     const c = Roads.fc; if (c && Math.hypot(c.x - f.x, c.z - f.z) < w * .22 || f.y > 900) return false; Roads.fc = { x: f.x, z: f.z }; Roads.fill(Roads.close, S, f.x - w / 2, f.z - w / 2, w, w, n);
   },
   stream(f) { // called now and then: roads and sights come and go with the island
-    for (let i = 0; i < ISLANDS.length; i++) { const I = ISLANDS[i], d = Math.hypot(I.x - f.x, I.z - f.z) - (I.cell ? 9000 : 4500); if (d < 3500 && W.islands[i]) { if (!Roads.L[i]?.g) { Roads.mesh(i); return; } if (!Sights.built[i]) { Sights.build(i); return; } if (!Burbs.L[i]) { Burbs.plan(i); return; } if (!Burbs.L[i].g) { Burbs.mesh(i); return; } if (nearestAirport(f.x, f.z).a.isl === i && Roads.field(i, f) !== false) return; } else if (d > 7000) { const R = Roads.L[i]; if (R?.g) { disposeTree(R.g); R.g = null; } Sights.drop(i); Burbs.drop(i); } }
+    for (let i = 0; i < ISLANDS.length; i++) { const I = ISLANDS[i], d = Math.hypot(I.x - f.x, I.z - f.z) - (I.cell ? 9000 : 4500); if (d < 3500 && W.islands[i]) { if (!Roads.L[i]?.g) { Roads.mesh(i); return; } if (!Sights.built[i]) { Sights.build(i); return; } if (!Burbs.L[i]) { Burbs.plan(i); return; } if (!Burbs.L[i].g) { Burbs.mesh(i); return; } if (nearestAirport(f.x, f.z).a.isl === i && Roads.field(i, f) !== false) return; } else if (d > 7000) { const R = Roads.L[i]; if (R?.g) { disposeTree(R.g); R.g = R.skin = null; } Sights.drop(i); Burbs.drop(i); } }
   }
 };
