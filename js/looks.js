@@ -18,14 +18,16 @@ const Look = {
     P.base = (k0, k1, h, col, w = 26, win = true) => { P.k0 = k0; P.k1 = k1; P.y = h; const n = Math.max(1, Math.round(h / 8)); c.id++; for (let k = k0; k <= k1; k++) for (let j = 0; j < n; j++) p('box', w, h / n, 23, col, 319 + w / 2, j * h / n, -92 + k * 23, win); };
     P.each = f => { for (let k = P.k0; k <= P.k1; k++) f(-92 + k * 23, k - P.k0, k); }; P.mid = () => -92 + (P.k0 + P.k1) * 11.5; P.long = () => (P.k1 - P.k0 + 1) * 23; return P;
   },
+  /* what the terminal is built of: [front, everything else]. Without an entry: glass and steel */
+  MAKE: { TMB: ['board', 11], REF: ['board', 11], LAG: ['board', 11], TUC: ['board', 11], ANA: ['board', 11], FJD: ['board', 11], GPL: ['board', 11], VAL: ['render', 9], THS: ['render', 9], CYN: ['render', 9], CRL: ['render', 9], SOL: ['brick', 8], MWL: ['brick', 8], CEN: ['stone', 7], HMR: ['stone', 7], KSR: ['stone', 9], OAS: ['stone', 9], SDH: ['stone', 9], CLF: ['stone', 7], RIV: ['stone', 9], ASH: ['panel', 7], APX: ['stone', 9] },
   terminal(A, city) {
-    const a = A.a, P = Look.pen(city, a); (Look.T[a.c] || Look.T.QGT)(P); A.look = P; const id = city.id;
+    const a = A.a, P = Look.pen(city, a), st0 = city.style; [city.style, city.lay] = Look.MAKE[a.c] || ['glass', 10]; (Look.T[a.c] || Look.T.QGT)(P); A.look = P; city.style = st0; city.lay = undefined; const id = city.id;
     // glass doors at human height, a canopy and benches
     P.each(z => { for (const s of [-1, 1]) { city.deco(.24, 2.35, 1.15, 0x8fc4dc, 318.95, .05, z + s * .62); city.deco(.32, .9, .06, 0xe9eef0, 318.85, .75, z + s * .16); } city.deco(.16, 2.7, 3, 0x35607d, 318.95, 0, z); city.deco(2.6, .22, 5.4, P.trim || 0xf2c200, 317.8, 2.95, z); for (const s of [-1, 1]) { city.deco(.5, .1, 2, 0x8a5a34, 318.2, .42, z + s * 6); city.deco(.4, .42, .12, 0x59646c, 318.2, 0, z + s * 6.8); city.deco(.4, .42, .12, 0x59646c, 318.2, 0, z + s * 5.2); } });
     const [y, w] = P.sign, h = w * .094; city.id++; city.put('box', 1.2, h + 1.2, w + 2, 0x0f2a3a, 314.6, y - h / 2 - .6, P.mid()); for (const s of [-1, 1]) city.put('box', 3.6, 1, 1, 0x59646c, 317, y - 1, P.mid() + s * w * .4); for (const s of [-1, 1]) if (y - h / 2 > P.y + 1) city.put('box', 1, y - h / 2 - P.y + 2, 1, 0x59646c, 319.4, P.y, P.mid() + s * w * .4); return P;
   },
   tower(a, c, T = Look.W) {
-    const [s, x, z, h, col, cab, roof] = T[a.c] || Look.W.QGT, p = (sh, w, hh, d, cl, y, dx = 0, dz = 0, win) => c.put(sh, w, hh, d, cl, x + dx, y, z + dz, win); c.id++; let top = h + 8;
+    const [s, x, z, h, col, cab, roof] = T[a.c] || Look.W.QGT, p = (sh, w, hh, d, cl, y, dx = 0, dz = 0, win) => c.put(sh, w, hh, d, cl, x + dx, y, z + dz, win); c.id++; const st0 = c.style; c.style = 'panel'; let top = h + 8;
     const glass = (w, y, sh = 'cyl') => { p(sh, w + 1.6, .8, w + 1.6, col, y); p(sh, w, 4.6, w, cab, y + .8); p(sh, w + 1.8, 1, w + 1.8, roof, y + 5.4); };
     if (s === 'light') { const n = Math.round(h / 7); for (let k = 0; k < n; k++) p('cyl', 12 - k * .8, h / n, 12 - k * .8, k % 2 ? col : 0xffffff, k * h / n); p('cyl', 13, 5, 13, cab, h); p('cone', 15, 6, 15, roof, h + 5); top = h + 12; }
     else if (s === 'square') { for (let k = 0; k * 8 < h; k++) p('box', 11, 8, 11, col, k * 8, 0, 0, k % 2 === 1); const y = Math.ceil(h / 8) * 8; p('box', 15, 1, 15, 0xf2f0ea, y); p('box', 13, 5, 13, cab, y + 1); p('pyr', 17, 8, 17, roof, y + 6); top = y + 15; }
@@ -37,14 +39,14 @@ const Look = {
     else if (s === 'castle') { for (let k = 0; k * 8 < h; k++) p('cyl', 14, 8, 14, k % 2 ? col : new THREE.Color(col).multiplyScalar(.93).getHex(), k * 8); const y = Math.ceil(h / 8) * 8; p('cyl', 17, 2, 17, col, y); for (let k = 0; k < 8; k++) p('box', 2.6, 2.4, 2.6, col, y + 2, Math.cos(k * .785) * 7, Math.sin(k * .785) * 7); p('cyl', 10, 6, 10, cab, y + 2); p('cone', 13, 9, 13, roof, y + 8); top = y + 17; }
     else if (s === 'spire') { p('cyl', 12, 4, 12, roof, 0); for (let k = 0; k < 5; k++) p('cyl', 9 - k, h / 5, 9 - k, col, 4 + k * h / 5); glass(15, h + 4); p('cone', 9, 20, 9, roof, h + 10.4); top = h + 31; }
     else { for (let k = 0; k * 7.5 < h; k++) p('cyl', 9, 7.5, 9, col, k * 7.5); const y = Math.ceil(h / 7.5) * 7.5; p('cyl', 16, 6, 16, cab, y); p('cyl', 17.5, 1.5, 17.5, roof, y + 6); top = y + 9; }
-    return [x, top, z];
+    c.style = st0; return [x, top, z];
   },
   hangar(a, c) {
-    const [s, wall, roof] = Look.H[a.c] || Look.H.QGT; c.id++; for (const u of [-1, 1]) for (const k of [0, 1]) c.put('box', 36.5, 30, 3, wall, 330.5 + k * 36.5, 0, 160 + u * 51.5); for (const k of [-1, 0, 1]) c.put('box', 3, 30, 33.4, new THREE.Color(wall).multiplyScalar(.92).getHex(), 385.5, 0, 160 + k * 33.4);
+    const [s, wall, roof] = Look.H[a.c] || Look.H.QGT; c.id++; c.lay = s === 'fort' ? 7 : 10; for (const u of [-1, 1]) for (const k of [0, 1]) c.put('box', 36.5, 30, 3, wall, 330.5 + k * 36.5, 0, 160 + u * 51.5); for (const k of [-1, 0, 1]) c.put('box', 3, 30, 33.4, new THREE.Color(wall).multiplyScalar(.92).getHex(), 385.5, 0, 160 + k * 33.4);
     const flat = s === 'flat' ? 4 : 1.6; for (let k = 0; k < 5; k++) for (const u of [-1, 1]) c.put('box', 15, flat, 54, roof, 319 + k * 15, 30, 160 + u * 27); const X = 349, y = 30 + flat;
     if (s === 'vault') for (const k of [-1, 0, 1]) c.put('vx', 25, 15, 108, k ? roof : new THREE.Color(roof).multiplyScalar(1.08).getHex(), X + k * 25, y, 160); if (s === 'gable') for (const k of [-1, 0, 1]) c.put('rx', 25, 15, 110, roof, X + k * 25, y, 160);
     if (s === 'saw') for (let k = 0; k < 4; k++) c.put('wz', 74, 9, 27, roof, X, y, 119.5 + k * 27); if (s === 'domes') for (const u of [-1, 1]) c.put('dome', 52, 15, 52, roof, X + 1, y, 160 + u * 26); if (s === 'arch') c.put('ax', 75, 21, 108, roof, X, y, 160); if (s === 'step') for (let k = 0; k < 3; k++) c.put('box', 70 - k * 20, 4, 100 - k * 26, k % 2 ? wall : roof, X + 2, y + k * 4, 160);
-    if (s === 'fort') for (let k = 0; k < 9; k++) c.put('box', 3, 4, 6, wall, 385, y, 112 + k * 12); if (s === 'fort') for (const u of [-1, 1]) for (const k of [0, 1]) c.put('box', 9, 40, 9, wall, 318 + k * 66, 0, 160 + u * 57); if (s === 'slope') c.put('wx', 75, 11, 108, roof, X, y, 160); if (s === 'waves') for (let k = 0; k < 3; k++) c.put('vx', 75, 9, 36, k % 2 ? 0xffffff : roof, X, y, 124 + k * 36);
+    if (s === 'fort') for (let k = 0; k < 9; k++) c.put('box', 3, 4, 6, wall, 385, y, 112 + k * 12); if (s === 'fort') for (const u of [-1, 1]) for (const k of [0, 1]) c.put('box', 9, 40, 9, wall, 318 + k * 66, 0, 160 + u * 57); if (s === 'slope') c.put('wx', 75, 11, 108, roof, X, y, 160); if (s === 'waves') for (let k = 0; k < 3; k++) c.put('vx', 75, 9, 36, k % 2 ? 0xffffff : roof, X, y, 124 + k * 36); c.lay = undefined;
   },
   W: {
     WHL: ['light', 336, -132, 46, 0x2f7fc1, 0x24405a, 0xd8412f], LMN: ['waist', 336, -134, 34, 0xfff6d6, 0x35607d, 0xffc62e], REF: ['legs', 338, -128, 24, 0x9a7042, 0x2c4a5e, 0xc59a55], LAG: ['light', 340, -136, 34, 0x1fa6a0, 0x24405a, 0xff7a5a], TMB: ['legs', 336, -130, 34, 0x7a5230, 0x2c4a5e, 0x3d5a45], VAL: ['square', 336, -128, 30, 0xf1e6d2, 0x3b2a1e, 0x8a3b2a], OAS: ['minaret', 336, -132, 44, 0xf3e3c4, 0x24405a, 0x2a9d8f], MIR: ['twin', 340, -140, 44, 0xf08c00, 0x24405a, 0x35607d], GLA: ['spire', 336, -132, 40, 0xe4f2f8, 0x2c6f94, 0x8fd0ec], TUN: ['legs', 338, -126, 22, 0xd2483c, 0x2c4a5e, 0xe9f1f5],

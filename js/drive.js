@@ -70,8 +70,8 @@ const Drive = {
   dunk(v) { FX.splash(v.pos, .6); SFX.splash(); const s = v.safe; v.pos.set(s[0], s[3] ?? groundAt(s[0], s[1]).y, s[1]); v.yaw = s[2]; v.vx = v.vz = v.vy = v.v = v.air = 0; v.last = null; v.sT = 1; G.cam.yaw = v.yaw; UI.toast('Cars cannot swim. Back on the road'); },
   pose(v) { v.g.position.copy(v.pos); v.g.rotation.set(v.pitch, v.yaw, v.roll, 'YXZ'); },
   update(dt) {
-    for (const [i, L] of Drive.lot) if (!live.has(i) && !L.includes(G.car)) { L.forEach(Drive.scrap); if (L.includes(Drive.extra)) Drive.extra = null; Drive.lot.delete(i); } for (const A of live.values()) if (!Drive.lot.has(A.a.i)) Drive.stock(A);
-    if (G.car && (G.mode !== 'foot' || G.crash)) Drive.leave(true); const f = G.focus; for (const v of Drive.all()) { v.g.visible = Math.hypot(v.pos.x - f.x, v.pos.z - f.z) < 1600; } Sights.tick(dt); if ((Drive.sT = (Drive.sT || 0) - dt) < 0 && G.mode !== 'menu') { Drive.sT = .5; Roads.stream(f); }
+    for (const [i, L] of Drive.lot) if (!live.has(i) && !L.includes(G.car)) { L.forEach(Drive.scrap); if (L.includes(Drive.extra)) Drive.extra = null; Drive.lot.delete(i); } for (const A of live.values()) if (!Drive.lot.has(A.a.i)) Safe.run('cars', () => Drive.stock(A));
+    if (G.car && (G.mode !== 'foot' || G.crash)) Drive.leave(true); const f = G.focus; for (const v of Drive.all()) { v.g.visible = Math.hypot(v.pos.x - f.x, v.pos.z - f.z) < 1600; } Safe.run('sights', () => Sights.tick(dt)); if ((Drive.sT = (Drive.sT || 0) - dt) < 0 && G.mode !== 'menu') { Drive.sT = .5; Safe.run('roads', () => Roads.stream(f)); }
   },
   /* pictures: the car follows its place, and in an open one you can see the driver */
   draw(dt) {

@@ -1,0 +1,195 @@
+'use strict';
+/* The realistic look. Every picture in here is painted by the game itself when it starts, so nothing has to be downloaded.
+   Gfx.D: surfaces seen from close by (asphalt, slabs, grass, brick...). R = light and dark, G = warm and cold, BA = bumps.
+   Gfx.F: fronts of buildings. RGB = colour, A = glass. Gfx.B: RG = bumps, B = shade in corners, A = curtains behind the glass. */
+/* film: bright things roll off softly, but colours keep their strength (the usual film curve would bleach the paint jobs) */
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 gFilm(vec3 x){ return clamp((x * (2.51 * x + .03)) / (x * (2.43 * x + .59) + .14), 0., 1.); }
+vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure * .62; float p = max(color.r, max(color.g, max(color.b, .0001))); vec3 a = gFilm(color), b = color / p * gFilm(vec3(p)); color = mix(a, b, .72); float l = dot(color, vec3(.3, .59, .11)); color = max(mix(vec3(l), color, 1.02), 0.); return mix(color, color * color * (3. - 2. * color), .1); }`);
+const gpick = (r, a) => a[Math.floor(r() * a.length)];
+const Gfx = {
+  N: 512, U: { gD: { value: null }, gF: { value: null }, gB: { value: null }, gLit: { value: 0 }, gSunC: { value: new THREE.Color() } },
+  /* surfaces: number in the stack, and how many metres one picture covers */
+  S: { asphalt: 0, slab: 1, grass: 2, rock: 3, sand: 4, snow: 5, dirt: 6, concrete: 7, brick: 8, plaster: 9, metal: 10, wood: 11, roof: 12, paint: 13 }, M: [7, 4.8, 5, 14, 6, 9, 6, 9, 2.4, 6, 3.2, 2.8, 5, 5],
+  /* fronts: number, width of one bay and height of one floor in metres, the surface close by */
+  STY: { brick: [0, 3, 3.3, 8], panel: [1, 3.4, 3.4, 7], glass: [2, 3, 3.8, 14], stone: [3, 3, 3.6, 7], render: [4, 3.4, 3.2, 9], bronze: [5, 3, 3.8, 14], shed: [6, 4, 4, 10], board: [7, 3, 3, 11], shopA: [8, 7, 4.4, 14], shopB: [9, 7, 4.4, 14], shopC: [12, 7, 4.4, 14], shopD: [13, 7, 4.4, 14], flats: [10, 3.8, 3.1, 9], office: [11, 3.2, 3.6, 7] },
+  /* paint on an airfield: which surface belongs to a colour */
+  layOf(hex) { const c = new THREE.Color(hex), h = {}; c.getHSL(h, THREE.SRGBColorSpace); if (h.s > .55 && h.l > .3 || h.l > .9) return 13; if (h.s > .2 && h.h > .2 && h.h < .45) return 2; if (h.s > .18 && h.h < .18) return 6; return h.l < .45 ? 0 : 7; },
+  field(paint) { paint.keep = 1; return paint.mesh(MAT.field ||= Gfx.ground({ mat: { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } }), false); },
+  noise() { // soft noise that repeats without a seam, in several sizes
+    const n = Gfx.N, L = {}; for (const k of [4, 8, 16, 32, 64, 128, 256]) { const r = rng(k * 7 + 3), g = Float32Array.from({ length: k * k }, () => r()), A = L[k] = new Float32Array(n * n), s = k / n; for (let y = 0; y < n; y++) { const v = y * s, j = Math.floor(v), t = v - j, b = t * t * (3 - 2 * t), j0 = j * k, j1 = (j + 1) % k * k; for (let x = 0; x < n; x++) { const u = x * s, i = Math.floor(u), q = u - i, a = q * q * (3 - 2 * q), i1 = (i + 1) % k; A[y * n + x] = lerp(lerp(g[j0 + i], g[j0 + i1], a), lerp(g[j1 + i], g[j1 + i1], a), b); } } } return L;
+  },
+  /* cells of a wall or floor: returns distance to the nearest joint in pixels and a number for the stone */
+  tiles(x, y, w, h, shift) { const r = Math.floor(y / h), o = shift ? (r % 2) * w / 2 : 0, u = ((x + o) % Gfx.N), c = Math.floor(u / w), fx = u - c * w, fy = y - r * h; return [Math.min(fx, w - fx, fy, h - fy), hash2(c * 13 + 5, r * 7 + 3)]; },
+  surfaces(L) {
+    const n = Gfx.N, K = 14, out = new Uint8Array(n * n * 4 * K), H = new Float32Array(n * n), at = (A, x, y) => A[(y & n - 1) * n + (x & n - 1)];
+    const F = [
+      (i, x, y) => { const g = L[256][i], s = at(L[256], x * 3 + 7, y * 3), c = Math.abs(L[8][i] * .7 + L[32][i] * .3 - .5), cr = c < .006 ? 1 - c / .006 : 0; return [.47 + (g - .5) * .24 + (s > .86 ? .22 : 0) + (L[4][i] - .5) * .2 + (L[16][i] - .5) * .1 - cr * .22, .5 + (L[8][i] - .5) * .1, g * .5 + s * .5 - cr * 1.6]; },
+      (i, x, y) => { const [d, c] = Gfx.tiles(x, y, 128, 64, 1), j = d < 1.6 ? 1 : 0, st = L[64][i] > .78 ? .06 : 0; return [.52 + (c - .5) * .16 + (L[256][i] - .5) * .1 + (L[8][i] - .5) * .14 - j * .24 - st, .5 + (c - .5) * .12, (1 - j) * 1.5 + L[128][i] * .25 + c * .2]; },
+      (i, x, y) => { const b = at(L[256], x * 2, y + (L[32][i] * 30 | 0)), t = L[128][i]; return [.3 + b * .26 + t * .18 + (L[16][i] - .5) * .22 + (L[4][i] - .5) * .12, .38 + L[8][i] * .24 + (b - .5) * .12, b * 1.6 + t]; },
+      (i, x, y) => { const s = at(L[8], x, y * 3 + (L[16][i] * 60 | 0)), k = Math.abs(L[16][i] - .5) * 2, r = Math.abs(L[32][i] - .5) * 2; return [.28 + s * .22 + k * .16 + r * .14 + (L[256][i] - .5) * .12, .42 + s * .16, s * 3 + k * 3 + r * 2 + L[128][i] * .6]; },
+      (i, x, y) => { const w = Math.sin((y / n * 26 + L[8][i] * 2.6) * 6.283) * .5 + .5; return [.47 + (L[256][i] - .5) * .12 + w * .05 + (L[4][i] - .5) * .1, .52, w * .9 + L[256][i] * .3]; },
+      (i) => [.48 + (L[16][i] - .5) * .06 + (at(L[256], i % n * 3, i / n * 3 | 0) > .93 ? .07 : 0), .48 - (L[8][i] - .5) * .06, L[16][i] * 2.4 + L[64][i] * .7 + L[256][i] * .15],
+      (i, x, y) => { const s = at(L[128], x * 2, y * 2); return [.4 + (L[64][i] - .5) * .2 + (L[8][i] - .5) * .2 + (s > .8 ? .16 : 0) + (L[256][i] - .5) * .14, .5 + (L[16][i] - .5) * .16, L[64][i] + (s > .8 ? 1.2 : 0) + L[256][i] * .4]; },
+      (i, x, y) => { const v = at(L[64], x, y >> 4), j = Math.min(x & 255, 256 - (x & 255), y & 255, 256 - (y & 255)) < 1.5 ? 1 : 0; return [.5 + (L[256][i] - .5) * .08 + (L[16][i] - .5) * .1 + (L[4][i] - .5) * .12 - (v > .72 ? (v - .72) * .5 : 0) - j * .2, .5 + (L[8][i] - .5) * .08, L[256][i] * .25 + L[32][i] * .3 - j * 1.4]; },
+      (i, x, y) => { const [d, c] = Gfx.tiles(x, y, 51.2, 16, 1), j = d < 1.3 ? 1 : 0; return [(j ? .66 : .42 + (c - .5) * .26) + (L[256][i] - .5) * .12 + (L[8][i] - .5) * .1, j ? .4 : .52 + (c - .5) * .16, (1 - j) * 1.5 + L[256][i] * .4]; },
+      (i) => [.5 + (L[256][i] - .5) * .06 + (L[8][i] - .5) * .1 + (L[32][i] - .5) * .05, .5 + (L[4][i] - .5) * .08, L[256][i] * .5 + L[64][i] * .4],
+      (i, x, y) => { const w = Math.sin(x / n * 6.283 * 16) * .5 + .5, r = L[16][i] * .6 + L[64][i] * .4; return [.42 + w * .12 + (L[8][i] - .5) * .1 - (r > .7 ? .1 : 0), .5 + (r > .7 ? .14 : 0), w * 3.2]; },
+      (i, x, y) => { const h = 64, d = y % h, r = Math.floor(y / h), g = at(L[64], x >> 3, y + r * 57); return [.46 + (hash2(r, 3) - .5) * .14 + (g - .5) * .18 - (d < 3 ? .2 : 0), .54, d / h * 2.2 + g * .3]; },
+      (i, x, y) => { const p = at(L[256], x * 2, y * 2), s = L[8][i]; return [.45 + (p - .5) * .3 + (s - .5) * .24, .5 + (L[4][i] - .5) * .1, p]; },
+      (i) => { const w = L[64][i] * .5 + L[256][i] * .5; return [w < .36 ? .3 : .5 + (L[16][i] - .5) * .1, .5, w < .36 ? 0 : .5]; }
+    ];
+    for (let k = 0; k < K; k++) {
+      let s = 0; const o = k * n * n * 4; const V = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, q = F[k](i, x, y); V[i] = q[0]; s += q[0]; H[i] = q[2]; out[o + i * 4 + 1] = clamp(q[1] * 255, 0, 255); }
+      s = .5 / (s / (n * n)); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, p = o + i * 4; out[p] = clamp(V[i] * s * 255, 0, 255); out[p + 2] = clamp(127.5 + (at(H, x - 1, y) - at(H, x + 1, y)) * 60, 0, 255); out[p + 3] = clamp(127.5 + (at(H, x, y - 1) - at(H, x, y + 1)) * 60, 0, 255); }
+    }
+    return Gfx.stack(out, n, K);
+  },
+  /* phones and tablets get textures of half the size: a quarter of the memory */
+  T: 512, half(d, n, k) { const m = n / 2, o = new Uint8Array(m * m * 4 * k); for (let l = 0; l < k; l++) for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) { const s = ((l * n + y * 2) * n + x * 2) * 4, t = ((l * m + y) * m + x) * 4; for (let c = 0; c < 4; c++) o[t + c] = (d[s + c] + d[s + 4 + c] + d[s + n * 4 + c] + d[s + n * 4 + 4 + c] + 2) >> 2; } return o; },
+  stack(data, n, k, srgb) { if (Gfx.T < n) { data = Gfx.half(data, n, k); n /= 2; } const t = new THREE.DataArrayTexture(data, n, n, k); t.onUpdate = () => { t.source.data = { data: null, width: n, height: n, depth: k }; }; t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = [2, 4, 8][Gfx.Q]; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; },
+  fronts(L) {
+    const n = Gfx.N, K = 14, C = new Uint8Array(n * n * 4 * K), B = new Uint8Array(n * n * 4 * K), mk = () => { const e = document.createElement('canvas'); e.width = e.height = n; return e.getContext('2d', { willReadFrequently: true }); }, c = mk(), h = mk(); // c: colours. h: red = height, green = glass, blue = curtains
+    const wall = (col, y = 128) => { c.fillStyle = col; c.fillRect(0, 0, n, n); h.fillStyle = `rgb(${y},0,0)`; h.fillRect(0, 0, n, n); }, R = rng(77);
+    const box = (x, y, w, hh, col, up) => { c.fillStyle = col; c.fillRect(x, y, w, hh); h.fillStyle = `rgb(${up},0,0)`; h.fillRect(x, y, w, hh); };
+    const glass = (x, y, w, hh, o = {}) => { const g = c.createLinearGradient(0, y, 0, y + hh); const [a, b] = o.tone || ['#1a242b', '#2c3a42']; g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(x, y, w, hh); h.fillStyle = `rgb(${o.deep ?? 60},255,0)`; h.fillRect(x, y, w, hh); const k = R(); if (o.blind !== 0 && k < .62) { const q = hh * (.15 + R() * .55); c.fillStyle = gpick(R, ['#b9b2a2', '#c9c6bd', '#8d8a80', '#a39a8a']); h.fillStyle = `rgb(${o.deep ?? 60},150,200)`; if (k < .4) { c.fillRect(x, y, w, q); h.fillRect(x, y, w, q); } else for (const s of [0, 1]) { const m = w * (.16 + R() * .14); c.fillRect(s ? x + w - m : x, y, m, hh); h.fillRect(s ? x + w - m : x, y, m, hh); } } };
+    const sash = (x, y, w, hh, fr, o) => { box(x - 5, y - 5, w + 10, hh + 10, fr, 100); glass(x, y, w, hh, o); box(x, y + hh / 2 - 2, w, 4, fr, 90); if (o?.v) box(x + w / 2 - 2, y, 4, hh, fr, 90); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x, y, w, 5); c.fillRect(x, y, 4, hh); };
+    const cells = f => { for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) f(i * 128, j * 128, i, j); }, NAMES = [['CAFE', '#5b2a1d', '#f3e6cf'], ['BOOKS', '#1f3d36', '#e9dfc4'], ['PHARMACY', '#e9ece9', '#1c7a46'], ['NOODLES', '#8f1d1d', '#ffd98a'], ['BAKERY', '#d9b98a', '#40210f'], ['HARDWARE', '#26384f', '#ffffff'], ['FLOWERS', '#3b5e3a', '#fff'], ['PIZZA', '#b3261e', '#ffffff'], ['BARBER', '#e8e4da', '#8f1d1d'], ['RECORDS', '#26202e', '#f0b429'], ['GROCER', '#2f5a34', '#f6efd8'], ['BIKES', '#1d4e63', '#ffffff'], ['ARCADE', '#1a1530', '#58e0d8'], ['TAILOR', '#4a3327', '#e9d9b8'], ['TOYS', '#d8a21d', '#1c2a4a'], ['BANK', '#c9c2b2', '#2a2f36']];
+    const shop = (x, y, q) => { // 256 pixels are 7 metres, floor at the bottom
+      const [nm, a, b] = NAMES[q]; box(x, y, 256, 256, ['#77716a', '#4b4744', '#8a8478', '#6b3a2e', '#9a8f7e', '#3d4246'][(q * 5 + (q >> 2)) % 6], 150); box(x + 10, y + 52, 236, 192, ['#23211f', '#d8d3c8', '#2a3035', '#3a2a20'][q % 4], 110); glass(x + 18, y + 64, 138, 148, { deep: 60, blind: 0, tone: ['#2a2f30', '#4b4a42'] }); box(x + 86, y + 64, 4, 148, '#23211f', 105); glass(x + 172, y + 64, 60, 172, { deep: 50, blind: 0, tone: ['#262b2d', '#3c3d38'] }); box(x + 224, y + 140, 4, 34, '#c9b27a', 130); box(x + 18, y + 212, 138, 28, ['#3b3632', '#a79f8e', '#30363b', '#53372a'][q % 4], 118);
+      for (let k = 0; k < 9; k++) { c.fillStyle = `hsla(${R() * 360},${25 + R() * 35}%,${35 + R() * 35}%,.75)`; const w = 6 + R() * 12, t = 10 + R() * 30; c.fillRect(x + 22 + R() * 118, y + 208 - t, w, t); }
+      box(x + 6, y + 14, 244, 36, a, 190); c.fillStyle = b; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 27px Saira Condensed, Arial Narrow, sans-serif'; c.save(); c.translate(x + 128, y + 33); c.fillText(nm.split('').join('\u2009'), 0, 0); c.restore(); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(x + 10, y + 50, 236, 9);
+      if ([1, 3, 4, 7, 10, 14].includes(q)) for (let k = 0; k < 12; k++) { box(x + 12 + k * 19.4, y + 52, 19.4, 40, k % 2 ? '#e9e4d8' : ['#d9b98a', '#d8a21d'].includes(a) ? '#8a4a2c' : a, 200); }
+    };
+    const P = [
+      () => { wall('#8d5646'); cells((x, y) => { box(x + 32, y + 18, 64, 11, '#b9ad99', 165); sash(x + 38, y + 32, 52, 72, '#d9d4c8', { v: R() < .5 }); box(x + 30, y + 107, 68, 8, '#b9ad99', 185); }); for (let j = 0; j < 4; j++) box(0, j * 128 + 122, n, 4, '#7c4a3c', 150); },
+      () => { wall('#a8a297'); cells((x, y) => { box(x, y, 3, 128, '#77736b', 80); box(x, y, 128, 3, '#77736b', 80); box(x + 8, y + 38, 112, 66, '#5d5a55', 90); glass(x + 12, y + 42, 50, 58); glass(x + 66, y + 42, 50, 58); }); },
+      () => { wall('#39474f'); cells((x, y) => { glass(x + 2, y + 2, 60, 92, { deep: 118, tone: ['#24333c', '#33454f'] }); glass(x + 66, y + 2, 60, 92, { deep: 118, tone: ['#24333c', '#33454f'] }); glass(x + 2, y + 98, 124, 28, { deep: 122, blind: 0, tone: ['#3a4b55', '#3a4b55'] }); }); for (let i = 0; i < 8; i++) box(i * 64 - 2, 0, 4, n, '#8b979d', 190); for (let j = 0; j < 4; j++) box(0, j * 128 + 94, n, 4, '#7d898f', 165); },
+      () => { wall('#b8ab91'); cells((x, y) => { box(x + 34, y, 60, 128, '#a69a82', 95); sash(x + 40, y + 22, 48, 78, '#4b463e', { v: 1 }); box(x + 36, y + 104, 56, 20, '#978b74', 130); box(x + 46, y + 108, 36, 12, '#a69a82', 105); }); for (let i = 0; i < 4; i++) { box(i * 128 - 8, 0, 16, n, '#c4b89e', 205); if (i) box(i * 128 - 1, 0, 2, n, '#998d76', 180); } },
+      () => { wall('#cfc8ba'); cells((x, y) => { sash(x + 40, y + 26, 48, 74, '#eee9df', { v: 1 }); for (const s of [22, 91]) { box(x + s, y + 24, 15, 78, '#6b7a72', 150); for (let k = 0; k < 13; k++) { c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(x + s + 2, y + 27 + k * 6, 11, 2); } } box(x + 34, y + 103, 60, 6, '#e3ddd0', 175); }); },
+      () => { wall('#3d342b'); cells((x, y) => { glass(x + 6, y + 6, 116, 84, { deep: 70, tone: ['#2b2620', '#463b2e'] }); box(x + 62, y + 6, 4, 84, '#2a241e', 120); box(x, y + 92, 128, 36, '#4b4034', 160); }); for (let i = 0; i < 4; i++) box(i * 128 - 6, 0, 12, n, '#5a4d3e', 215); },
+      () => { wall('#aab0b2'); for (let i = 0; i < 32; i++) box(i * 16, 0, 8, n, '#b6bcbe', 170); cells((x, y, i, j) => { if (j === 1) { box(x + 18, y + 36, 92, 40, '#5f676b', 100); glass(x + 22, y + 40, 84, 32); } }); },
+      () => { wall('#d2ccbf'); for (let j = 0; j < 64; j++) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(0, j * 8, n, 1.5); h.fillStyle = 'rgb(95,0,0)'; h.fillRect(0, j * 8, n, 1.5); } cells((x, y) => { sash(x + 38, y + 30, 52, 70, '#f3f0e8', { v: 1 }); box(x + 30, y + 102, 68, 6, '#f3f0e8', 175); }); },
+      () => { for (let q = 0; q < 4; q++) shop(q % 2 * 256, q > 1 ? 256 : 0, q); }, () => { for (let q = 0; q < 4; q++) shop(q % 2 * 256, q > 1 ? 256 : 0, q + 4); },
+      () => { wall('#c2b8a8'); cells((x, y) => { box(x + 14, y + 16, 100, 100, '#8f887c', 60); glass(x + 18, y + 18, 60, 84); box(x + 46, y + 18, 4, 84, '#e6e2d9', 70); box(x + 84, y + 18, 26, 98, '#a49b8c', 62); c.fillStyle = 'rgba(0,0,0,.4)'; c.fillRect(x + 14, y + 16, 100, 12); box(x + 6, y + 114, 116, 9, '#d8d0c2', 240); for (let k = 0; k < 19; k++) box(x + 9 + k * 6, y + 80, 1.6, 34, '#2d3033', 215); box(x + 6, y + 77, 116, 4, '#2d3033', 225); }); },
+      () => { wall('#96918a'); cells((x, y) => { box(x + 6, y + 30, 116, 74, '#6f6b65', 80); for (let k = 0; k < 3; k++) glass(x + 10 + k * 37, y + 34, 33, 66, { deep: 55 }); box(x, y + 104, 128, 6, '#aaa59d', 175); }); },
+      () => { for (let q = 0; q < 4; q++) shop(q % 2 * 256, q > 1 ? 256 : 0, q + 8); }, () => { for (let q = 0; q < 4; q++) shop(q % 2 * 256, q > 1 ? 256 : 0, q + 12); }
+    ];
+    for (let k = 0; k < K; k++) {
+      P[k](); const a = c.getImageData(0, 0, n, n).data, b = h.getImageData(0, 0, n, n).data, o = k * n * n * 4, H = (x, y) => b[((y & n - 1) * n + (x & n - 1)) * 4];
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { // pictures are stored upside down, so that up is up
+        const i = y * n + x, p = o + ((n - 1 - y) * n + x) * 4, q = i * 4, gl = b[q + 1], st = gl > 100 ? 1 : 1 + (L[16][i] - .5) * .14 + (L[256][i] - .5) * .1 - Math.max(0, L[64][(y >> 4) * n + x] - .66) * .5; for (let e = 0; e < 3; e++) C[p + e] = clamp(a[q + e] * st, 0, 255); C[p + 3] = gl;
+        const s = H(x, y); B[p] = clamp(127.5 + (H(x - 1, y) - H(x + 1, y)) * .8, 0, 255); B[p + 1] = clamp(127.5 + (H(x, y + 1) - H(x, y - 1)) * .8, 0, 255); B[p + 2] = clamp(255 - Math.max(0, H(x, y - 7) - s) * 1.1 - Math.max(0, H(x - 5, y) - s, H(x + 5, y) - s) * .5, 60, 255); B[p + 3] = b[q + 2];
+      }
+    }
+    return [Gfx.stack(C, n, K, true), Gfx.stack(B, n, K)];
+  },
+  /* graphics quality, 0 to 2: known before the settings are loaded, because the pictures are made first */
+  Q: (() => { let q; try { q = JSON.parse(localStorage.getItem('airline-sim-v1-set'))?.quality; } catch { } return q ?? (matchMedia('(pointer:coarse)').matches ? 1 : 2); })(),
+  init() { if (LITE) Gfx.T = 256; Object.assign(Gfx.U, { gTop: skyU.top, gBot: skyU.bot, gSun: skyU.sun }); const L = Gfx.noise(); Gfx.U.gD.value = Gfx.surfaces(L); const [f, b] = Gfx.fronts(L); Gfx.U.gF.value = f; Gfx.U.gB.value = b; },
+  /* shared pieces of shader: the sky as seen in a mirror, and bumps without tangents */
+  get GL() { return `#define GQ ${Gfx.Q}\n#define GN ${Gfx.T.toFixed(1)}\n` + Gfx.GL0; },
+  GL0: `uniform highp sampler2DArray gD, gF, gB; uniform float gLit; uniform vec3 gTop, gBot, gSun, gSunC; varying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;
+    float gh(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+    vec3 gSky(vec3 r, float city){ vec3 c = mix(gBot, gTop, pow(max(r.y, 0.), .55)); float az = atan(r.z, r.x) * 7., k = floor(az), u = fract(az), hh = mix(gh(vec2(k, 7.)), gh(vec2(k + 1., 7.)), smoothstep(.8, 1., u)); hh = (.05 + .4 * hh * hh) * city; vec3 b = gBot * mix(.16, .3, gh(vec2(k, 3.))) * vec3(1., .95, .88); c = mix(b, c, smoothstep(hh - .05, hh + .05, r.y)); c = mix(c, gBot * .13, smoothstep(.0, -.06, r.y)); return c + gSunC * pow(max(dot(r, gSun), 0.), 420.) * 5. * step(hh, r.y); }
+    vec3 gBump(vec3 n, vec3 T, vec3 U, vec2 d, float k){ return normalize(n + (T * d.x + U * d.y) * k); }`,
+  VERT: s => { Object.assign(s.uniforms, Gfx.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal; vGw = (modelMatrix * vec4(position, 1.)).xyz;'); },
+  /* walls with windows. Vertex data: uv in bays and floors, sty = front number + surface / 100 */
+  wall(o = {}) {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 sty; attribute vec2 uv0; varying vec3 vSt; varying highp vec2 vUw; varying mat3 gM3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = sty; vUw = uv0; gM3 = mat3(modelMatrix);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying vec3 vSt; varying highp vec2 vUw; varying mat3 gM3; float gGl, gRf; vec3 gEm, gRoom, gWarm;`)
+        .replace('#include <color_fragment>', `float ly = floor(vSt.x + .5), nc = ly == 8. || ly == 9. || ly > 11.5 ? 2. : 4.; vec3 tu = vec3(vUw / nc, ly); vec4 fr = texture(gF, tu), fb = texture(gB, tu); gGl = fr.a;
+          vec3 an = abs(vGn); highp vec2 mp = vec2(an.x > an.z ? vGp.z : vGp.x, vGp.y); vec4 dt = vec4(.5, .5, .5, .5); if (vSt.y < 13.5) dt = texture(gD, vec3(mp / vSt.z, vSt.y)); float wl = 1. - smoothstep(.2, .6, gGl);
+          vec3 cw = fr.rgb * mix(vec3(1.), vec3(vColor) * 1.25, wl); cw *= mix(1., dt.r * 2., wl * .85); cw *= mix(vec3(1.), vec3(1. + (dt.g - .5) * .5, 1., 1. - (dt.g - .5) * .5), wl);
+          cw *= mix(1., fb.b, .75); 
+#if GQ > 0
+{ float g1 = texture(gD, vec3(mp.x / 3.1, mp.y / 23., 6.)).r, g2 = texture(gD, vec3(mp / 37. + .3, 6.)).r; cw *= 1. - wl * (.24 * smoothstep(.5, .78, g1) * smoothstep(.35, .65, g2) + .16 * smoothstep(3.2, 0., vGp.y + g2 * 3. - 1.)) * vec3(.85, .97, 1.15); } 
+#endif
+ gWarm = cw * vec3(1., .6, .28) * gLit * .13 * exp(-max(vGp.y, 0.) / 7.); diffuseColor.rgb = cw;`)
+        .replace('#include <normal_fragment_maps>', `vec3 gT = an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gN = normalize(vGn); float fl = an.x > an.z ? -sign(vGn.x) : sign(vGn.z); vec2 bd = (fb.rg - .5) * 2. * vec2(fl, 1.) + (dt.ba - .5) * wl * .9; vec3 bn = gBump(gN, gT, vec3(0., 1., 0.), bd, .8);
+          normal = normalize((viewMatrix * vec4(gM3 * bn, 0.)).xyz);
+          { highp vec2 ce = floor(vUw * (nc == 2. ? 1. : 2.)); float r1 = gh(ce + ly * 7.), r2 = gh(ce.yx + 31.); vec3 wn = normalize(gM3 * gN + (vec3(r1, r2, gh(ce + 77.)) - .5) * .035); vec3 V = normalize(vGw - cameraPosition), rf = reflect(V, wn); float f = pow(1. - max(dot(-V, wn), 0.), 4.);
+            gRf = gGl * mix(ly == 2. || ly == 5. ? .5 : .24, .95, f); gEm = gSky(rf, 1.) * gRf;
+            
+#if GQ > 0
+            vec2 rb = fract(vUw); vec3 rd = vec3(dot(V, gM3 * gT) * fl, V.y, max(.05, -dot(V, gM3 * gN))); rd.xy *= nc == 2. ? vec2(.5, .7) : vec2(1.); vec3 iv = 1. / rd; float tx = rd.x > 0. ? (1. - rb.x) * iv.x : -rb.x * iv.x, ty = rd.y > 0. ? (.9 - rb.y) * iv.y : -rb.y * iv.y, tz = 1.1 * iv.z, tt = max(0., min(min(abs(tx), abs(ty)), tz)); vec3 hp = vec3(rb, 0.) + rd * tt; float dp = clamp(hp.z / 1.1, 0., 1.); vec2 cl = floor(vUw);
+            vec3 wc = mix(vec3(.62, .54, .44), vec3(.42, .5, .54), gh(cl + 9.)); float bk = step(tz, min(abs(tx), abs(ty)) + .001); if (bk > .5) { vec2 g = hp.xy * vec2(7., 5.); wc *= .55 + .6 * gh(floor(g) + cl * 3.) * step(.12, fract(g.y)); } else if (abs(ty) < abs(tx)) wc *= rd.y > 0. ? 1.25 : .5; else wc *= .8; gRoom = wc * mix(1., .5, dp);
+            
+#else
+            gRoom = vec3(.05, .06, .07); vec2 cl = floor(vUw);
+#endif
+            float on = step(nc == 2. ? .25 : .52, gh(cl + 13.)); vec3 wm = mix(vec3(1., .62, .28), vec3(.85, .92, 1.), step(.72, gh(cl + 5.))); float see = gGl * (1. - fb.a); gEm += on * wm * (gRoom * 1.5 * see + fb.a * .55) * (.45 + .55 * gh(cl + 3.)) * gLit + gRoom * see * (1. - f) * gBot * (nc == 2. ? .3 : .07); }`)
+        .replace('#include <opaque_fragment>', 'outgoingLight = outgoingLight * (1. - gRf * .85) + gEm + gWarm;\n#include <opaque_fragment>');
+    }; m.customProgramCacheKey = () => 'gfxwall' + Gfx.Q; return m;
+  },
+  /* flat ground, or any solid part: one surface for each vertex (lay), laid on from above or from the side, tinted by the vertex colour */
+  ground(o = {}) {
+    const m = new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, o.mat)); m.onBeforeCompile = s => {
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.fix === undefined ? 'attribute float lay;' : ''} varying float vLy; varying mat3 vMm;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvLy = ${o.fix === undefined ? 'lay' : o.fix.toFixed(1)}; vMm = mat3(modelMatrix);`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying float vLy; varying mat3 vMm; float gRf; vec3 gEm; const float gMt[14] = float[14](${Gfx.M.map(v => v.toFixed(1)).join(',')});`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          int gi = int(vLy + .5); vec3 gn = normalize(vGn), an = abs(gn); highp vec2 q = an.y > .6 ? vGp.xz : an.x > an.z ? vec2(vGp.z, vGp.y) : vec2(vGp.x, vGp.y); float me = gMt[gi]; vec4 d1 = texture(gD, vec3(q / me, float(gi))), d2 = texture(gD, vec3(q.yx / (me * 5.3) + .37, float(gi)));
+          float d3 = texture(gD, vec3(q / 173., 6.)).r, wq = max(fwidth(q.x), fwidth(q.y)); if (gi == 0) d1.r = mix(d1.r, .5, smoothstep(.02, .14, wq) * .85); float dl = d1.r * 2. * mix(1., d2.r * 2., gi == 0 ? .3 : .45) * mix(1., d3 * 2., .3); if (gi == 7) dl *= .72; if (an.y < .6 && gi != 2) { float g1 = texture(gD, vec3(q.x / 3.1, q.y / 23., 6.)).r; dl *= 1. - .18 * smoothstep(.5, .78, g1) * smoothstep(.4, .7, d3); } else if (gi < 2 || gi == 7) dl *= 1. - .15 * smoothstep(.55, .8, texture(gD, vec3(q.yx / 29. + .6, 6.)).r); diffuseColor.rgb *= dl * vec3(1. + (d1.g + d2.g - 1.) * .35, 1., 1. - (d1.g + d2.g - 1.) * .35);`)
+        .replace('#include <normal_fragment_maps>', `vec3 gT = an.y > .6 ? vec3(1., 0., 0.) : an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gU = an.y > .6 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); vec3 bn = normalize(gn + (gT * (d1.b - .5) + gU * (d1.a - .5)) * (gi == 0 ? .6 : 1.2)); normal = normalize((viewMatrix * vec4(vMm * bn, 0.)).xyz);
+          { vec3 V = normalize(vGw - cameraPosition), wn = normalize(vMm * bn), H = normalize(gSun - V); float gl = gi == 0 ? .12 : gi == 13 ? .2 : gi == 1 || gi == 7 ? .1 : .03; float f = pow(1. - max(dot(-V, wn), 0.), 5.); gEm = gSunC * pow(max(dot(wn, H), 0.), 22.) * gl * .5; gRf = f * gl; }`)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n').replace('#include <opaque_fragment>', 'outgoingLight += gEm * clamp(length(reflectedLight.directDiffuse) * 6., 0., 1.); outgoingLight = mix(outgoingLight, gBot, gRf) + (gi < 2 ? diffuseColor.rgb * vec3(1., .62, .3) * gLit * .07 : vec3(0.));\n#include <opaque_fragment>');
+    }; m.customProgramCacheKey = () => 'gfxground' + Gfx.Q + (o.fix ?? ''); return m;
+  },
+  /* the land. mix = how much sand, grass, rock and snow lies here; the vertex colour tints it. Far away the small pattern fades into a larger one */
+  land() {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 mixw; attribute float farm; varying float vFarm; varying vec4 vMix; varying mat3 vMm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFarm = farm; vMix = mixw; vMm = mat3(modelMatrix);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying vec4 vMix; varying float vFarm; varying mat3 vMm; vec2 gBd;
+        void gAdd(float ly, float me, float w, highp vec2 q, highp vec2 dx, highp vec2 dy, inout vec3 c, inout vec2 b, inout float t){ if (w < .02) return; vec4 a, l = vec4(.5);
+#if GQ > 1
+ a = textureGrad(gD, vec3(q / me, ly), dx / me, dy / me);
+#else
+ float dn = max(dot(dx, dx), dot(dy, dy)), ds = min(dot(dx, dx), dot(dy, dy)), ld = .5 * log2(max(sqrt(dn * max(ds, dn * .02)), 1e-9)) + log2(GN / me); a = ld > 7.2 ? vec4(.5) : textureLod(gD, vec3(q / me, ly), max(ld, 0.));
+#endif
+
+#if GQ > 1
+ l = textureGrad(gD, vec3(q.yx / (me * 7.3) + .31, ly), dy.yx / (me * 7.3), dx.yx / (me * 7.3));
+#endif
+ float k = w * (.35 + a.r); float hu = a.g + l.g - 1.; c += k * a.r * 2. * mix(1., l.r * 2., .8) * vec3(1. + hu * .7, 1., 1. - hu * .5); b += k * (a.ba + l.ba * .8 - .9); t += k; }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          { highp vec2 q = vGp.xz, dx = dFdx(q), dy = dFdy(q); vec3 c = vec3(0.); vec2 b = vec2(0.); float t = 0.; float br = texture(gD, vec3(q / 90., 6.)).r * 2. - 1., lg = texture(gD, vec3(q / 700., 6.)).r * 2. - 1.; vec4 w = clamp((vMix - .5) * 2.6 + .5 + br * .5, 0., 1.) * step(.01, vMix); w /= max(.001, w.x + w.y + w.z + w.w);
+          vec3 an = abs(normalize(vGn)); highp vec2 rq = an.y > .75 ? q : an.x > an.z ? vGp.zy : vGp.xy; gAdd(4., 6., w.x, q, dx, dy, c, b, t); gAdd(2., 5., w.y, q, dx, dy, c, b, t); gAdd(3., 26., w.z, rq, dFdx(rq), dFdy(rq), c, b, t); gAdd(5., 9., w.w, q, dx, dy, c, b, t);
+          c /= max(t, .001); gBd = b / max(t, .001); diffuseColor.rgb *= c * (1. + lg * .5 + br * .16); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.2, 1.05, .82), clamp(lg * 1.4 + .1, 0., 1.) * w.y * .7);
+          if (vFarm < -.02) { float fo = smoothstep(.12, .5, -vFarm + br * .35), far = smoothstep(120., 800., distance(vGw, cameraPosition)); vec4 l1 = texture(gD, vec3(q / 47., 6.)), l2 = texture(gD, vec3(q.yx / 19. + .2, 3.)); float cr = l1.r * l2.r * 4.; vec3 leaf = vec3(.075, .108, .034) * (.35 + .75 * cr) * (1. + vec3(.5, .1, -.1) * lg); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * vec3(.66, .6, .5), leaf, far), fo); gBd = mix(gBd, (l1.ba - .5) * 2.2, far * fo); }
+          if (vFarm > .02) { highp vec2 f = mat2(.86, .5, -.5, .86) * q + vec2(sin(q.y / 310.), sin(q.x / 270.)) * 22.; float row = floor(f.y / 128.), wd = 150. + 90. * gh(vec2(row, 3.)); highp vec2 id = vec2(floor(f.x / wd + row * .37), row), e = vec2(fract(f.x / wd + row * .37) * wd, fract(f.y / 128.) * 128.); float ed = min(min(e.x, wd - e.x), min(e.y, 128. - e.y)), k = gh(id + 9.); vec3 t = k < .24 ? vec3(.42, .3, .09) : k < .42 ? vec3(.16, .1, .055) : k < .62 ? vec3(.1, .17, .035) : k < .7 ? vec3(.36, .33, .05) : k < .75 ? vec3(.2, .13, .3) : vec3(.15, .2, .06); float l = dot(diffuseColor.rgb, vec3(.33)) / .11;
+            float rw = sin((k < .5 ? f.x : f.y) * 2.1) * .5 + .5; rw = mix(rw, .5, clamp(fwidth(f.x) * 1.2, 0., 1.)); t *= mix(.72, 1.2, rw) * clamp(l, .6, 1.5); t = mix(vec3(.035, .06, .02) * clamp(l, .7, 1.3), t, smoothstep(2.2, 3.6, ed + br * 3.)); diffuseColor.rgb = mix(diffuseColor.rgb, t, smoothstep(.35, .6, vFarm + br * .1)); } }`)
+        .replace('#include <normal_fragment_maps>', `vec3 gn = normalize(vGn); normal = normalize((viewMatrix * vec4(vMm * normalize(gn + vec3(gBd.x, 0., gBd.y) * 1.7), 0.)).xyz);`);
+    }; m.customProgramCacheKey = () => 'gfxland' + Gfx.Q; return m;
+  },
+  /* colours of the land that you would believe: the themes were painted in bright toy colours */
+  earth(hex, k) { const c = new THREE.Color(hex), h = {}; c.getHSL(h); if (k === 1 && h.s > .12 && h.h > .2 && h.h < .5) c.setHSL(lerp(h.h, .235, .72), h.s * .54, h.l * .72); else c.setHSL(h.h, h.s * .72, h.l * .86); return c; },
+  /* car paint and other shiny things: the sky mirrored in the lacquer, much more in dark glass */
+  shiny() {
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('vGw = (modelMatrix * vec4(position, 1.)).xyz;', `mat4 gI = modelMatrix;
+        #ifdef USE_INSTANCING
+        gI = modelMatrix * instanceMatrix;
+        #endif
+        vRaw = color; vGn = mat3(gI) * normal; vGw = (gI * vec4(position, 1.)).xyz;`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRaw;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying vec3 vRaw;`).replace('#include <color_fragment>', 'diffuseColor.rgb *= min(vRaw.r, min(vRaw.g, vRaw.b)) > .95 ? vColor : vRaw;').replace('#include <opaque_fragment>', `{ vec3 n = normalize(vGn), V = normalize(vGw - cameraPosition), r = reflect(V, n); float f = pow(1. - max(dot(-V, n), 0.), 4.); vec3 c = vRaw; float gl = step(.0055, c.b) * step(c.r * 1.55, c.b) * step(c.b, .02), rub = (1. - gl) * (1. - smoothstep(.01, .03, max(c.r, max(c.g, c.b)))); outgoingLight += gSky(r, .6) * (mix(.09, .3, gl) + f * .45) * (1. - rub * .93); }\n#include <opaque_fragment>`);
+    }; m.customProgramCacheKey = () => 'gfxshiny' + Gfx.Q; return m;
+  },
+  /* the skin of a plane: painted metal sheets with seams and rows of rivets, a coat of lacquer that mirrors the sky, streaks of dirt. lay = size of one sheet in metres. The colours stay those of the paint job */
+  skin(m, glass) {
+    m.onBeforeCompile = s => {
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${glass ? '' : 'attribute float lay; varying float vLy;'} varying mat3 vMm;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvMm = mat3(modelMatrix); ${glass ? '' : 'vLy = lay;'}`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying mat3 vMm; ${glass ? '' : 'varying float vLy;'} float gMetal; vec3 gHaze;
+        float gLine(float x, float w, float a){ float d = abs(fract(x + .5) - .5); return (1. - smoothstep(w, w + a, d)) * min(1., w * 5. / max(a, .0001)); }`)
+        .replace('#include <color_fragment>', glass ? '#include <color_fragment>\ngMetal = 0.;' : `#include <color_fragment>
+          { vec3 n = normalize(vGn), an = abs(n); float P = vLy > .3 && vLy < 4. ? vLy : 1.1; highp vec2 q = an.y > .72 ? vec2(vGp.z, vGp.x) : an.z > .8 ? vGp.xy * 1.7 : vec2(vGp.z, vGp.y); highp vec2 u = q / vec2(P * 1.25, P * .62); vec2 fw = fwidth(q); float row = floor(u.y); u.x += an.y > .72 ? 0. : gh(vec2(row, 7.)) * .8; vec2 a = fwidth(u) * 1.2; float wx = .0036 / (P * 1.25), wy = .0036 / (P * .62);
+            float seam = max(gLine(u.x, wx, a.x), gLine(u.y, wy, a.y)) * smoothstep(.02, .12, abs(an.y - .72)) * smoothstep(.02, .1, abs(an.z - .8)); vec2 c = vec2(abs(fract(u.x + .5) - .5) * P * 1.25, abs(fract(u.y + .5) - .5) * P * .62); float sp = .05 + P * .012, near = 1. - smoothstep(.008, .03, max(fw.x, fw.y)), rv = 0.;
+            if (near > .01) { vec2 r1 = vec2(abs(c.x - .035), (fract(q.y / sp) - .5) * sp), r2 = vec2((fract(q.x / sp) - .5) * sp, abs(c.y - .035)); float rr = .0065, aa = max(fw.x, fw.y) * .9; rv = max(1. - smoothstep(rr - aa, rr + aa, length(r1)), 1. - smoothstep(rr - aa, rr + aa, length(r2))) * near; }
+            float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); gMetal = step(mx - mn, .09) * smoothstep(.25, .33, mx) * (1. - smoothstep(.45, .6, mx)); float dk = smoothstep(.015, .05, mx);
+            vec4 g1 = texture(gD, vec3(q.x / 5.5, q.y / 1.6, 9.)), g2 = texture(gD, vec3(q / 2.3, 7.)); float pan = gh(floor(u) + 3.) - .5, st = texture(gD, vec3(q.x / 9., q.y / .8, 6.)).r - .5; diffuseColor.rgb *= 1. + (pan * .09 + (g1.r - .5) * .35 + (g2.r - .5) * .22 + st * .28 * smoothstep(.3, -.6, n.y)) * dk; diffuseColor.rgb *= mix(1., .82, smoothstep(-.1, -.9, n.y)); diffuseColor.rgb *= 1. - (seam * .46 + rv * .25) * dk; gHaze = vec3(1. - seam * .8 - rv * .4) * (.75 + g1.r * .5) * dk; }`)
+        .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vMm * normalize(vGn)); ${glass ? '' : `{ vec2 q = vec2(vGp.z, vGp.y + vGp.x); vec4 w = texture(gD, vec3(q / 3.1, 9.)); n = normalize(n + (vec3(w.b, w.a, w.b) - .5) * .05); }`} vec3 V = normalize(vGw - cameraPosition), r = reflect(V, n); float f = pow(1. - max(dot(-V, n), 0.), 5.); vec3 m = gSky(r, .25); if (r.y < 0.) m = mix(gBot, gBot * .42, smoothstep(0., -.25, r.y));
+          ${glass ? 'outgoingLight = outgoingLight * .5 + m * (.1 + .7 * f);' : 'm = mix(m, vec3(dot(m, vec3(.3, .5, .2))), gMetal * .75); float k = mix(.05, .5, gMetal) + f * .32; k *= gHaze.x; outgoingLight = outgoingLight * (1. - k * mix(.6, .9, gMetal)) + m * k * mix(vec3(1.), diffuseColor.rgb * 1.7, gMetal);'} }\n#include <opaque_fragment>`);
+    }; m.customProgramCacheKey = () => 'gfxskin' + Gfx.Q + (glass ? 1 : 0); return m;
+  },
+  turf(bag, white) { const g = bag.geo(), n = bag.count; if (white) { const c = new THREE.Color(0xd3dce4), q = g.attributes.color; for (let i = 0; i < n; i++) q.setXYZ(i, c.r, c.g, c.b); } g.setAttribute('farm', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); g.setAttribute('mixw', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => i % 4 === (white ? 3 : 1) ? 1 : 0), 4)); const m = new THREE.Mesh(g, MAT.land); m.receiveShadow = true; return m; },
+  tick() { if (SET.quality !== Gfx.Q) { Gfx.Q = SET.quality; for (const k of ['win', 'part', 'field', 'land', 'shiny', 'plane', 'glass']) if (MAT[k]) MAT[k].needsUpdate = true; } Gfx.U.gLit.value = W.lights * 1.5; if (renderer) renderer.toneMappingExposure = 1.3; Gfx.U.gSunC.value.copy(sun.color).multiplyScalar(sun.intensity * .4 * Math.max(0, Math.min(1, skyU.sun.value.y * 8))); }
+};

@@ -32,7 +32,7 @@ const Lands = {
   slide: I => I.arctic ? 1.7 : 2.2,
   /* once a frame: the glow in the sky, and a word of advice the first time */
   tick(I) {
-    Forest.tick(I); skyU.time.value = performance.now() / 1000 % 5000; const a = I.arctic && !Lands.soft.has(W.local) ? skyU.stars.value * (.7 + .3 * Math.sin(skyU.time.value * .05)) : 0; skyU.aur.value = lerp(skyU.aur.value, a, .02); if (!S || G.mode === 'menu' || G.drill) return; const T = S.st ||= {};
+    Safe.run('trees', () => Wood.tick(I)); skyU.time.value = performance.now() / 1000 % 5000; const a = I.arctic && !Lands.soft.has(W.local) ? skyU.stars.value * (.7 + .3 * Math.sin(skyU.time.value * .05)) : 0; skyU.aur.value = lerp(skyU.aur.value, a, .02); if (!S || G.mode === 'menu' || G.drill) return; const T = S.st ||= {};
     if (Lands.was !== W.local) { Lands.was = W.local; if (W.local === 'Blizzard' && G.mode === 'plane' && G.ship && !G.ship.onGround) UI.toast('Blizzard: you can hardly see the ground. Follow the pink needles', 'bad'); }
     Lands.air = lerp(Lands.air, 1 - .14 * Lands.heat(I), .02); if (I.desert && Lands.heat(I) > .6 && Lands.hotAt !== I && G.mode === 'plane' && G.ship?.onGround && !UI.scr) { Lands.hotAt = I; UI.toast(`${Lands.temp(I)}°C: hot air is thin. The takeoff run is longer, so use the whole runway`); }
     Lands.wet = clamp(Lands.wet + (I.jungle && wxNow.rain > .5 ? .0006 : -.00014), 0, 1); if (I.jungle && Lands.wet > .4 && !Lands.muddy && G.mode === 'plane' && G.ship?.onGround && Lands.mud(G.ship.gn?.a)) { Lands.muddy = 1; UI.toast('The rain has turned the strip to mud. It holds the wheels back, so the takeoff gets longer'); } if (Lands.wet < .1) Lands.muddy = 0;
