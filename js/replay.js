@@ -15,7 +15,7 @@ const Replay = {
     if (s.p.heli || Replay.mark || Replay.R.length < 60 || G.bail) return; const a = g.a, l = toLocal(a, s.pos.x, s.pos.z, V3()), f = V3().copy(s.F), w = toLocal(a, s.pos.x + f.x * 10, s.pos.z + f.z * 10, V3()), way = w.z < l.z ? 1 : -1;
     Replay.mark = { i: Replay.R.length, left: 6.5, sink: Math.max(0, s.lastSink || 0), v: s.speed, pct: r.pct || 0, type: g.type, a, off: l.x, far: a.len / 2 - l.z * way, bank: Math.abs(s.bank) * 57.3, p: s.p, vs: s.vs || s.p.vs, fx: f.x, fz: f.z, x: s.pos.x, y: s.pos.y, z: s.pos.z };
   },
-  keep() { const m = Replay.mark; Replay.mark = null; if (!m || Replay.R.length < 40) return; let T = 0; const F = Replay.R.slice(); F.forEach(q => { q.t = T; T += q.e; }); Replay.R.length = 0; m.i = Math.min(m.i, F.length - 1); Replay.last = Object.assign(m, { F, T, at: F[m.i].t, by: S?.name }); if (S && !S.sawrep && !G.drill && !G.crash) { S.sawrep = 1; UI.toast('Watch that landing again: it is in the pause menu', 'good'); } },
+  keep() { const m = Replay.mark; Replay.mark = null; if (!m || Replay.R.length < 40) return; let T = 0; const F = Replay.R.slice(); F.forEach(q => { q.t = T; T += q.e; }); Replay.R.length = 0; m.i = Math.min(m.i, F.length - 1); Replay.last = Object.assign(m, { F, T, at: F[m.i].t, by: S?.name }); if (S && !S.sawrep && !G.drill && !G.crash) { S.sawrep = 1; UI.toast('Watch that landing again: open Fly on the tablet', 'good'); } },
   can: () => !!Replay.last && !!G.ship && G.ship.p === Replay.last.p && !G.crash && !G.bail && !G.player.sky && Replay.last.by === S?.name,
   /* what went well, and the one thing to change next time */
   judge(m) {

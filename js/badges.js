@@ -23,7 +23,7 @@ const Badge = {
     if (!S || G.mode === 'menu' || G.drill || G.sandbox) return; const s = G.ship, v = G.car; if (G.mode === 'plane' && s && !s.onGround) Badge.add('km', s.speed * dt / 1000 * Math.max(1, Auto.rate || 1)); else if (v) { Badge.add('drive', Math.abs(v.v) * dt / 1000); if (v.air) Badge.top('air', v.airT || 0); }
     if ((Badge.t -= dt) > 0 || UI.scr || G.crash) return; Badge.t = 1.5; S.st ||= {};
     if (!S.badges) { // an airline from before there were badges: count what it already did, all at once
-      S.badges = {}; S.st.land = Math.max(S.st.land || 0, Biz.jobs()); let n = 0; for (const [k, , , goal, val] of BADGES) if (val(S) >= goal) { S.badges[k] = 1; n++; } if (n) { const p = Badge.prize(); Game.pay(p); Biz.log('Badges earned so far', p); UI.stunt(`${plural(n, 'badge')} already earned`, `Bonus ${fmt(p)}. See the tablet`, 4200); Game.save(); return; }
+      S.badges = {}; S.st.land = Math.max(S.st.land || 0, Biz.jobs()); let n = 0; for (const [k, , , goal, val] of BADGES) if (val(S) >= goal) { S.badges[k] = 1; n++; } if (n) { const p = Badge.prize(); Game.pay(p); Biz.log('Badges earned so far', p); UI.stunt(`${plural(n, 'badge')} already earned`, `Bonus ${fmt(p)}. See Explore on the tablet`, 4200); Game.save(); return; }
     }
     const B = S.badges; for (const [k, n, , goal, val] of BADGES) if (!B[k] && val(S) >= goal) { B[k] = 1; const p = Badge.prize(); Game.pay(p); Biz.log(`Badge: ${n}`, p); SFX.stamp(); UI.stunt(`Badge: ${n}`, `Bonus ${fmt(p)}`, 3200); Game.save(); break; }
   }

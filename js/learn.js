@@ -26,7 +26,7 @@ const CONTROLS = () => {
     ['Board, get out, refuel', T ? 'Interact button' : 'E', 'Hold it beside the fuel pump for 10 seconds to fill the tank.'],
     ['Cargo and inspecting', T ? 'Pick up item button' : 'F', 'Picks up and puts down crates. It also inspects a part of the plane during the pre-flight check.'],
     ['Passengers', T ? 'Pick up pax button' : 'P', 'Works when you are stopped inside the yellow gate box. Large passenger jets get the bridge, middle-sized planes get stairs, and people walk to small planes.'],
-    ['Fullscreen', 'Main menu or Pause', 'Hides the bars around the game on iPad, Android and computers. iPhone browsers allow it only for videos, so there the button shows how to get more room.'],
+    ['Fullscreen', 'Menu, then Settings', 'Hides the bars around the game on iPad, Android and computers. iPhone browsers allow it only for videos, so there the button shows how to get more room.'],
     ['Camera', T ? 'Drag to look, pinch to zoom' : 'Mouse to look, scroll to zoom', 'Zoom all the way in to sit in the cockpit, and look back to see your passengers. The dials and screens there show your real speed, height, heading, power and fuel.'],
     ['Autopilot', T ? 'Autopilot button, then the panel' : 'Z, with comma and full stop for heading, [ and ] for height', 'Holds the heading and height you select, or follows the route to your next airport. It unlocks once you have filed a plan, checked the plane, fuelled for the trip and tested it on the ground. Move the stick to take over. You still land by hand.'],
     ['Helicopter: collective', T ? 'The slider' : 'Shift up, Ctrl or X down', 'Tilts all rotor blades together to climb or sink. The white mark shows the power for a hover.'],
@@ -35,8 +35,8 @@ const CONTROLS = () => {
     ['Helicopter: hover', T ? 'Hover button' : 'V', 'The stability system slows you down and holds you still.'],
     ['Rescue winch', 'Automatic', 'Hover close above the people and the winch operator does the rest. The round picture shows where they are. Needs a helicopter with a winch: every one except the R44.'],
     ['Faster time', T ? 'Time button' : 'C', 'Runs time 4 or 8 times faster while the autopilot cruises.'],
-    ['Tablet', T ? 'Tablet button' : 'T', 'Holds your guidebook, map, dispatch board, office and licences. Each lesson you finish adds a chapter to the guidebook.'],
-    ['Map and dispatch board', T ? 'Buttons at the top' : 'M and N', 'Tap an airport on the map to set a marker.'],
+    ['Tablet', T ? 'Menu button at the top right' : 'T or Escape, or the Menu button', 'The one menu for everything: Fly, Airline, My planes, Shop, Map, Flight school, Guidebook, Explore, Save and Settings. The world waits while it is open.'],
+    ['Map and dispatch board', T ? 'Map and More buttons at the top' : 'M and N', 'Tap an airport on the map to set a marker.'],
     ['Emergency tow', T ? 'Button at the top left, tap twice' : 'H twice', 'Brings you and the plane back to the hangar for a fee.'],
     ['Finish a mission', T ? 'Finish button' : 'Enter', 'Stop at the end of the job, then claim your pay.']
   ];
@@ -62,8 +62,17 @@ const LESSONS = [
     ['3. Load up', `Carry crates from the orange pad to your plane (${hint('F', 'Pick up item')}), or taxi to the yellow gate box and let passengers board (${hint('P', 'Pick up pax')}).`],
     ['4. Fly', 'Taxi to the runway, take off, follow the yellow marker and land. The box on the screen always says what to do next.'],
     ['5. Unload and get paid', `Deliver the load, clean the cabin after passengers, then finish the job (${hint('Enter', 'Finish')}).`],
-    ['Forgot something?', `Open your tablet (${hint('T', 'Tablet button')}). Every lesson you finish adds a chapter to the guidebook, so you can read it again at any time.`],
+    ['Forgot something?', `Open your tablet (${hint('T', 'Menu button')}) and tap Guidebook. Every lesson you finish adds a chapter to the guidebook, so you can read it again at any time.`],
     ['Next', 'Each new type of plane needs its own licence. The next chapter explains them.']] },
+  { k: 'tablet', g: 'Start here', n: 'Your tablet', d: 'One button opens everything. Where to find what.', v: 84, secs: () => [
+    ['One button', `${UI.touch ? 'Tap Menu at the top right' : 'Press T or Escape, or click Menu'}. The world stops while the tablet is open, also in the air. A number on an app means that something waits for you.`],
+    ['Fly', 'The dispatch board with your jobs, landing challenges, emergencies, the replay of your last landing, and the emergency tow.'],
+    ['Airline', 'Hire pilots, build hubs, pay bills and repairs in the airline office, read your reviews, and change your name and colours.'],
+    ['My planes and Shop', 'My planes is for the ones you own: choose which one to fly, upgrade it, paint it or sell it. Shop is for new things: planes, private strips and houses. Your path shows which plane comes next.'],
+    ['Map', 'Every airport, and the licences for new islands. The Map button on the screen opens a small map while you keep flying.'],
+    ['Explore', 'Call a car, drive for money, find sights, see your badges and take photos.'],
+    ['Save and Settings', 'Save now, copy a save code or go to the main menu. Settings has sound, controls and fullscreen.'],
+    ['Real life', 'Airline pilots carry a tablet too. It is called an electronic flight bag, and it replaced a case with about 18 kilograms of paper maps and manuals.']] },
   { k: 'radio', g: 'Start here', n: 'Learning on the radio', d: 'How your instructor explains each step.', v: 23, secs: () => [
     ['The radio', 'In every practice flight your instructor talks to you on the radio. The box in the corner shows the next step and a live number to watch.'],
     ['The first time', `When something is explained for the first time, the flight waits until you ${hint('press Enter', 'tap Got it')}. Take your time. Nothing moves.`],
@@ -253,40 +262,40 @@ const LESSONS = [
     ['Getting home', 'The panel tells you what broke and what to do. Call Mayday, take wide turns, and land on the longest runway. Mechanics repair the plane where it stops, and you pay. If you cannot hold it, jump out.'],
     ['The other plane', 'It may lose a wing tip and fly on, or go down. The people on board always get out by parachute. Every collision costs 2 reputation, so look around and listen to the tower.']] },
   { k: 'home', g: 'For fun', n: 'Your own house', d: 'Buy a house on any island and decorate it.', v: 54, secs: () => [
-    ['Finding a house', 'Every island has one plot, and a road leads to it. Open Houses on the tablet to see the prices, set a marker or take a taxi. On the map, look for the little house.'],
+    ['Finding a house', 'Every island has one plot, and a road leads to it. Open Shop on the tablet and tap Houses to see the prices, set a marker or take a taxi. On the map, look for the little house.'],
     ['Decorating', 'Stand in the house or the garden and choose Decorate. You can change the walls, the roof, the furniture, the garden and more. What you have paid for stays yours, so you can switch back for free.'],
     ['Sleeping', 'Stand beside the bed to sleep until morning. A new day begins, so the daily bills are paid as well.'],
     ['Getting back', 'The post box by the road is the taxi stop. A taxi brings you back to your plane if it is on the same island.']] },
   { k: 'emerg', g: 'When things go wrong', n: 'Volcano and hurricane', d: 'Disasters that happen by themselves, and how you can help.', v: 55, secs: () => [
-    ['When it happens', 'Every few minutes the volcano erupts or a hurricane forms over the sea. A siren tells you. Open Emergencies on the tablet, and a borrowed rescue plane is waiting. Helping during a real emergency pays extra. You can also practise at any time.'],
+    ['When it happens', 'Every few minutes the volcano erupts or a hurricane forms over the sea. A siren tells you. Open Fly on the tablet and tap Emergencies. A borrowed rescue plane is waiting. Helping during a real emergency pays extra. You can also practise at any time.'],
     ['Evacuation', 'People run to your plane while rocks fall around you. Every person counts, but the longer you wait, the closer the rocks land. You decide when to go. Then fly around or below the dark clouds and land at Ashfield.'],
     ['Why ash is dangerous', 'Volcanic ash is powdered rock. It melts inside a hot engine and sticks to the blades, so the engine loses power. In 1982 a Boeing 747 lost all four engines that way. The crew glided out of the cloud and started them again.'],
     ['Into the hurricane', 'The wind runs in a circle around the eye and is strongest in the wall of cloud beside it. It pushes you sideways, so turn the nose into the wind and look at the marker. Hold your height with small, calm movements. Inside the eye it is suddenly quiet.'],
     ['Real life', 'Real crews fly into hurricanes in a Hercules and drop probes on small parachutes. The probes radio back the wind, the pressure and the temperature, and that makes the forecast much better.']] },
   { k: 'dares', g: 'Flying', n: 'Landing challenges', d: 'Thirteen tricky landings with stars and points.', v: 59, secs: () => [
-    ['How they work', 'Open Landing challenges on the tablet. You start in the air with a borrowed plane, a few kilometres from the runway. Land in the orange box and stop. You can try as often as you like, and nothing you break costs money.'],
+    ['How they work', 'Open Fly on the tablet and tap Landing challenges. You start in the air with a borrowed plane, a few kilometres from the runway. Land in the orange box and stop. You can try as often as you like, and nothing you break costs money.'],
     ['Points', 'You can get 100 points: 40 for touching down near the middle of the box, 30 for a soft touch, 20 for the middle line and 10 for an undamaged plane. A safe landing is one star, 55 points are two stars and 80 points are three.'],
     ['How to hit the box', 'Your landing point is the spot that does not move up or down in the window. If the box moves up, you will land short, so add a little power. If it moves down, you will fly past it, so take some power away.'],
     ['New ones', 'More stars open harder challenges, with ice, ash, storms and a broken wing. Every new star also pays a little money.'],
     ['Real life', 'Pilots call this a spot landing, and flying clubs hold competitions in it. Test pilots and bush pilots train it for years.']] },
   { k: 'sizes', g: 'Running the airline', n: 'Airports, big and small', d: 'From a farm strip to an international airport, and a runway of your own.', v: 72, secs: () => [
-    ['Sizes', 'Every airport has a size: private strip, small airfield, regional, city, international or mega hub. The Islands page shows it with the runway length. Bigger airports charge more for landing.'],
+    ['Sizes', 'Every airport has a size: private strip, small airfield, regional, city, international or mega hub. The Map page shows it with the runway length. Bigger airports charge more for landing.'],
     ['The mega hub', 'Queensgate International, on the Albany Coast, is as big as Heathrow in London: two long runways, three terminals and a tower 87 metres high. The airlines mostly use the far runway, so the tower gives you the one beside Terminal 1. There are more jobs on the board, but landing costs twice as much.'],
     ['Two runways', 'If you land on the far runway, follow the green arrows home. They cross between the runways and then the first runway. Real pilots need permission for every runway they cross. At an airport this big, the taxi can take longer than a short flight.'],
     ['Private strips', `A strip belongs to somebody, often a farmer. It has soft ground, a narrow runway and no tower. Look and listen, then go when it is clear. Only planes up to ${Strip.max({ strip: 1, i: -1 })} tonnes fit. A heavier one leaves ruts, and you pay to repair them.`],
     ['Landing on a short strip', 'Fly slowly with full flaps and aim for the very start of the runway. Metres behind you are no use. Real bush pilots say the same.'],
-    ['Your own strip', 'Talk to the owner beside the barn, or open the airline office. You get free landings, room for two more planes and rent from visitors. Later you can add lights and pave the runway.'],
+    ['Your own strip', 'Talk to the owner beside the barn, or open Shop on the tablet and tap Private strips. You get free landings, room for two more planes and rent from visitors. Later you can add lights and pave the runway.'],
     ['Real life', 'The United States alone has thousands of private runways. Most are grass, and many belong to farms.']] },
   { k: 'crew', g: 'Running the airline', n: 'Hired pilots', d: 'Let your spare planes earn money.', v: 66, secs: () => [
     ['What they do', 'A hired pilot flies one of the planes you are not using, back and forth between two airports. They fly while you play, and the money comes in after every flight.'],
-    ['How to start', 'Open Pilots on the tablet or in the airline office. Hire someone, choose a spare plane and a route, and press Start flying. Every hub level has room for one pilot, up to twelve in all. Routes start at one of your hubs.'],
+    ['How to start', 'Open Airline on the tablet and tap Pilots. Hire someone, choose a spare plane and a route, and press Start flying. Every hub level has room for one pilot, up to twelve in all. Routes start at one of your hubs.'],
     ['Easy jobs', 'On the dispatch board you can give an easy contract to a pilot who has the right plane. You get a bit more than half of the pay without flying it. Big jobs, such as royal flights, medical runs and heavy freight, are only for you.'],
     ['Stars', 'More stars cost more, but the pilot earns a little more, wears the plane less and has fewer small accidents.'],
     ['Maintenance', 'Every flight wears the plane. When it needs a check, the pilot stops and waits until you pay for the service.'],
     ['Look up', 'When you are on one of their islands you can see your own plane come and go, in your own colours. If you want to fly it yourself, choose it in the hangar and the pilot gives it back.']] },
   { k: 'hubs', g: 'Running the airline', n: 'Hubs', d: 'Bases on the islands for more planes and pilots.', v: 66, secs: () => [
     ['Why you need them', 'Planes need somewhere to stand. Your first base has room for five planes and one pilot. When it is full, you cannot buy another plane until you build more space.'],
-    ['Building', 'Open Hubs in the airline office. You can build on every island you have a licence for, and extend each base twice. Every level brings three parking spaces and room for one more pilot. The price grows with your airline.'],
+    ['Building', 'Open Airline on the tablet and tap Hubs. You can build on every island you have a licence for, and extend each base twice. Every level brings three parking spaces and room for one more pilot. The price grows with your airline.'],
     ['What a base saves you', 'Level 1 halves the landing and parking fees on that island. Level 2 makes fuel there 20% cheaper. Level 3 makes maintenance there 25% cheaper.'],
     ['Where to build', 'Choose an island you visit often, because the savings only count there. Bases on several islands also give your pilots more routes.'],
     ['Rent', 'Every level after the first adds a small rent to your daily bills.'],
@@ -310,10 +319,10 @@ const LESSONS = [
     ['Which car', 'The sports car is the fastest on roads and poor on grass. The buggy and the pickup are happy anywhere. The bus is slow, but it is a bus.'],
     ['Why cars slide', 'A tyre can only grip so hard. Ask it to turn and brake at the same time and there is not enough for both. Planes landing on a wet runway have the same problem.'],
     ['Roads', 'Every airport on an island is joined by road, with bridges over the water. Cars cannot swim: drive into the sea and you start again on the road.'],
-    ['Sights', 'Stars on the map are places to find on every island. The first visit pays, and all of them on one island pay extra. The Sights page on the tablet keeps their stories.'],
-    ['Far from a car?', 'Open the tablet and tap Call a car.']] },
+    ['Sights', 'Stars on the map are places to find on every island. The first visit pays, and all of them on one island pay extra. The Sights page, under Explore on the tablet, keeps their stories.'],
+    ['Far from a car?', 'Open the tablet, then Explore, and tap Call a car.']] },
   { k: 'gigs', g: 'Running the airline', n: 'Jobs by car', d: 'Parcels, passengers, hot food and road races between flights.', v: 37, secs: () => [
-    ['Where to find them', `Open the tablet${UI.touch ? '' : ' with T'} and tap Jobs by car. They need no licence and no fuel, so they help when money is short after a bad flight.`],
+    ['Where to find them', `Open the tablet${UI.touch ? '' : ' with T'}, then Explore, and tap Jobs by car. They need no licence and no fuel, so they help when money is short after a bad flight.`],
     ['Parcels', 'Visit three addresses in order. Stop beside each customer, inside the ring of light. The less time you use, the bigger the tip.'],
     ['Taxi rides', 'Your passenger gives you stars. Hard braking, sliding round bends and jumping over hills all cost half a star. Brake early and gently, exactly as you would with a cabin full of people.'],
     ['Hot food', 'One long trip against a short clock. Take a fast car and stay on the road.'],
@@ -326,16 +335,16 @@ const LESSONS = [
     ['Christmas jobs', 'The dispatch board always holds one. Santa\'s helper is a load of presents for another island. For Presents from the sky you fly through five rings, and a present floats down on a parachute at each one.'],
     ['Find the sleigh', 'Santa circles the airport about 600 ft above the ground, with gold sparks behind the sleigh. Fly close beside it and Santa throws you a present, once a day.'],
     ['Real life', 'Every Christmas Eve, a real military radar centre in North America follows Santa for children who call and ask where the sleigh is. It began in 1955, when a child called the wrong number and reached an air defence colonel.']] },
-  { k: 'saving', g: 'Start here', n: 'Saving your game', d: 'The Save button, save codes and older saves.', v: 83, secs: () => [
+  { k: 'saving', g: 'Start here', n: 'Saving your game', d: 'The Save button, save codes and older saves.', v: 84, secs: () => [
     ['It saves by itself', 'The game saves every 5 seconds, when you leave it, and when you switch to another app, also in the air and in the middle of a job. Press Continue on the main menu to go on where you were. The Save button does it right now, and says when it is safe to close the game. Practice flights and rides as a passenger are not kept, but your airline is.'],
-    ...(RISK ? [['Safari forgets', 'On an iPhone or iPad, Safari can throw the save away when you close Safari completely or restart the device. Reloading the page is fine. So copy a save code each time you stop playing: Pause, then Copy save code. Paste it into Notes.']] : [['Moving to another device', 'A save stays in the browser where you made it. To play on somewhere else, copy a save code: Pause, then Copy save code. Load it there with Save slots and codes.']]),
+    ...(RISK ? [['Safari forgets', 'On an iPhone or iPad, Safari can throw the save away when you close Safari completely or restart the device. Reloading the page is fine. So copy a save code each time you stop playing: Menu, then Save, then Copy save code. Paste it into Notes.']] : [['Moving to another device', 'A save stays in the browser where you made it. To play on somewhere else, copy a save code: Menu, then Save, then Copy save code. Load it there with Save slots and codes.']]),
     ['A code is like a photo', 'It is a short text that starts with S. Codes from every older version still work. It holds the moment you copied it. What you earn afterwards is not in it, so always use the newest one. Before you load a code, the game shows its date, cash and planes, and warns you if the save on the device is newer.'],
     ['Older saves', 'Choose Save slots and codes on the main menu, then Older saves. The game keeps up to three older saves of each airline on this device, so you can go back after a mistake.']] },
   { k: 'badges', g: 'Running the airline', n: 'Badges, photos and replays', d: 'Long-term goals, a camera you can fly around your plane, and your last landing again.', v: 39, secs: () => [
-    ['Badges', `There are ${BADGES.length}, for flying, for your airline and for exploring. Each pays a bonus once. The Badges page on the tablet shows how far you are.`],
+    ['Badges', `There are ${BADGES.length}, for flying, for your airline and for exploring. Each pays a bonus once. The Badges page, under Explore on the tablet, shows how far you are.`],
     ['Gentle landings', 'Feather touch wants ten landings in a row without any damage. One bump starts the count again, so take the safe approach every time.'],
-    ['Landing replay', 'After every landing, open the pause menu or the tablet and choose the replay. It shows how fast you came down, where you touched and one thing to try next time. Pilots call the last pull before touchdown the flare.'],
-    ['Photo mode', `Open it from the tablet or the pause menu, in the air or on the ground. The world stops, so your flight is safe while you look around.`],
+    ['Landing replay', 'After every landing, open Fly on the tablet and tap Last landing. It shows how fast you came down, where you touched and one thing to try next time. Pilots call the last pull before touchdown the flare.'],
+    ['Photo mode', `Open Explore on the tablet, in the air or on the ground. The world stops, so your flight is safe while you look around.`],
     ['A good photo', 'Move the time to early morning or evening for warm light and long shadows. A narrow lens from far away makes a plane look big. A wide lens close up makes it look fast.']] },
   { k: 'slow', g: 'Flying', n: 'Brakes, speedbrakes and reverse thrust', d: 'How a plane slows down, and which planes have what.', v: 41, secs: s => [
     ['Wheel brakes', `${UI.touch ? 'Hold the Brake button' : 'Hold B'} on the runway. A short squeeze slows you gently, and a long one brakes hard. Real pilots let the plane roll first and brake only as much as the runway needs, because passengers feel every jolt.`],
@@ -363,7 +372,7 @@ const LESSONS = [
     ['Long haul', 'With the ocean rating, the board also shows contracts to the Halfway Isles, Meridia, the Albany Coast, Boreal Reach, the Amber Desert and Emerald River. They pay several times more, and only planes with enough range can take them.'],
     ['The board', 'Contracts come and go while you play. Each one shows how long the offer lasts. The 300 career missions wait for you.'],
     ['Casual passengers', `When you have no mission, one to three people may wait at Gate A for a lift. Stop in the yellow box and ${UI.touch ? 'tap Pick up pax' : 'press P'}. They bring no bags, there is no deadline and nothing to clean. Fly them to their airport, stop at Gate A there and let them off. Each pays $50 to $100, and less after stunts or steep turns. It does not count as a mission or change your reputation. Contracts and career missions always pay more, and a big jet burns more fuel than this pays for, so use a small plane.`],
-    ['New islands', 'Every finished job, contract or career mission, counts towards the next island licence. You buy licences on the World map and licences page in the pause menu.'],
+    ['New islands', 'Every finished job, contract or career mission, counts towards the next island licence. You buy licences in Map on the tablet.'],
     ['The right plane', `Most contracts ask for a type of plane, and some for one exact plane. The types are ${Object.values(TYPES).map(t => t[0].toLowerCase()).join(', ')}.`],
     ['Deadline', 'The clock starts when you sign. If you miss it, you can still deliver for half as long again, but the pay goes down by 10% to 35%. After that the customer cancels, and you lose 2 reputation. Dropping a job costs nothing before takeoff and 1 reputation after it.'],
     ['Flight plan', 'Choose a cruising height and a backup airport. Both change the flight. The chapter on planning explains how to choose.'],
@@ -376,8 +385,8 @@ const LESSONS = [
     ['Fuel', 'You pay for fuel at the red pump, by how much goes in. A full tank costs about half of what an ordinary job pays, and the button shows the price before you start. A smaller plane, a calmer height and a tailwind all save fuel. If you run out of money, your Cessna gets emergency fuel, so you can always earn more.'],
     ['Every day', 'A day lasts 10 minutes. Insurance, hangar rent and your loan payment are taken automatically.'],
     ['Reputation', 'On-time, smooth flights raise it. Late jobs, stunts, crashes and failures with passengers aboard lower it. The receipt after each job shows every reason. Below 50, finished jobs count double and you win one point back each day. The first steep turn on a flight is only a warning.'],
-    ['Reviews', 'After each job the customer gives one to five stars. Three 5-star jobs in a row earn a bonus. You can read the reviews on the tablet, under Airline office.'],
-    ['Levels', 'A good name brings better contracts, cheaper planes, better pilots at lower wages, and island licences sooner. The levels start at 60, 78 and 92. The reputation page on the tablet lists every reward.'],
+    ['Reviews', 'After each job the customer gives one to five stars. Three 5-star jobs in a row earn a bonus. You can read the reviews on the tablet: Airline, then Reputation.'],
+    ['Levels', 'A good name brings better contracts, cheaper planes, better pilots at lower wages, and island licences sooner. The levels start at 60, 78 and 92. The same page lists every reward.'],
     ['The bank', 'Interest is 2% a day. Borrow to buy a better plane, not to pay daily bills.'],
     ['Crashes', 'Insurance pays 85% of a new plane, and then costs double for two days. A crash never takes more than a quarter of your cash. It costs 3 reputation, or 6 with passengers aboard.'],
     ['Emergency tow', 'The first tow each day is free. After that it costs a quarter of an ordinary job.']] },
@@ -385,8 +394,8 @@ const LESSONS = [
     ['Your choice', 'Before each job you can walk round the plane and inspect the nose, both wings, the tail and the wheels, or skip it. The check earns nothing, but the autopilot stays locked without it.'],
     ['What it finds', 'Any fault on a part you inspect. Many can be seen: puddles, ribbons, soot, frost or a bent panel.'],
     ['Fix it or risk it', 'Fixing on the ground is cheap. A fault you leave gets more likely to fail on every flight, and the repair then costs more.'],
-    ['Broken stays broken', 'A part that has failed stays broken after you land, also when you save and come back. It fails again on every flight until you repair it: in the report after landing, or later in the airline office. If you are short of cash, you can tape it up for free. Tape holds on about two flights out of three. Maintenance repairs everything, and if you cannot pay the whole bill, the rest goes on your bank loan. Hired pilots refuse a broken plane.'],
-    ['Maintenance', 'Do it in the airline office. It clears every fault. The longer you wait, the more faults appear, and after 10 flights the plane is grounded.'],
+    ['Broken stays broken', 'A part that has failed stays broken after you land, also when you save and come back. It fails again on every flight until you repair it: in the report after landing, or later in the airline office (Airline on the tablet). If you are short of cash, you can tape it up for free. Tape holds on about two flights out of three. Maintenance repairs everything, and if you cannot pay the whole bill, the rest goes on your bank loan. Hired pilots refuse a broken plane.'],
+    ['Maintenance', 'Open Airline on the tablet, then Airline office. It clears every fault. The longer you wait, the more faults appear, and after 10 flights the plane is grounded.'],
     ['Real life', 'Pilots do this walk-round before every flight. Airliners also get bigger checks after set numbers of flying hours.']] },
   { k: 'hangar', g: 'Running the airline', n: 'Planes, upgrades and paint', d: 'How to buy, improve and paint planes.', v: 68, secs: () => [
     ['Buying', `There are ${PLANES.length} real aircraft. Choose a path in the plane shop: airliners, bush and water, private jets, cargo, military or helicopters. A plane opens when you have fully upgraded the one before it on its path. The first steps take a few jobs each, and the big jets take real saving up. You can switch paths at any time.`],
@@ -596,13 +605,6 @@ Object.assign(UI.pages, {
   sights() {
     UI.act = { x: () => UI.back(), go: k => { const s = SIGHTS.find(q => q.k === k); Roads.get(s.i); UI.sight = UI.sight === s ? null : s; UI.show('sights'); if (UI.sight) UI.toast(`Marker: ${s.n}`); } }; const here = nearestAirport(G.focus.x, G.focus.z).a.isl, L = ISLANDS.map((_, i) => i).sort((a, b) => (b === here) - (a === here) || a - b);
     return `<div class="sheet"><header><div><h2>Sights</h2><p>${SIGHTS.filter(Sights.done).length} of ${SIGHTS.length} found. Fly to an island, borrow a car and look for the stars on the map</p></div><button data-a="x">Close</button></header><div>${L.map(i => { const q = SIGHTS.filter(s => s.i === i); return `<h3>${esc(ISLANDS[i].n)}, ${q.filter(Sights.done).length} of ${q.length}${G.sandbox ? '' : `: ${fmt(Sights.pay(i))} each`}</h3>${q.map(s => `<div class="isl"><div><h3>${esc(s.n)}</h3>${Sights.done(s) ? '<span class="ok">Found</span>' : i === here || S.lic[i] ? `<button data-a="go" data-v="${s.k}">${UI.sight === s ? 'Clear marker' : 'Set marker'}</button>` : '<span>Island licence needed</span>'}</div>${Sights.done(s) ? `<p>${esc(s.t)}</p>` : ''}</div>`).join('')}`; }).join('')}</div></div>`;
-  },
-  tablet() { // the pilot's tablet: one place for everything they carry
-    const n = LESSONS.filter(l => Learn.open(l.k)).length, first = Learn.first(), T = [['learn', 'Guidebook', `${n} of ${LESSONS.length} chapters`, 'M4 5c3-1 6-1 8 1 2-2 5-2 8-1v14c-3-1-6-1-8 1-2-2-5-2-8-1zM12 6v14'], ['map', 'World map', AIRPORTS[S.ap].n, 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14'],
-      ['sights', 'Sights', `${SIGHTS.filter(Sights.done).length} of ${SIGHTS.length} found`, 'M12 3l2.7 5.8 6.3.7-4.7 4.3 1.3 6.2L12 16.9 6.4 20l1.3-6.2L3 9.5l6.3-.7z'], ['homes', 'Houses', Object.keys(S.home || {}).length ? `${Object.keys(S.home).length} of ${ISLANDS.length} yours` : 'Buy one and decorate', 'M3 12l9-8 9 8M6 10v10h12V10M10 20v-6h4v6'], ['car', 'Call a car', 'Drive anywhere', 'M4 16v-4l2-5h12l2 5v4zM4 16v2h3v-2M17 16v2h3v-2M4 12h16'], ['gigs', 'Jobs by car', Gigs.cur ? 'One in progress' : 'Parcels, taxi, races', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'], ['badges', 'Badges', `${BADGES.filter(b => S.badges?.[b[0]]).length} of ${BADGES.length}`, 'M12 3a6 6 0 1 1 0 12 6 6 0 0 1 0-12zM9 14l-2 7 5-3 5 3-2-7'], ...(Replay.can() ? [['replay', 'Last landing', 'Watch it again', 'M12 4a8 8 0 1 1-7.4 5M4 4v5h5M12 8v4l3 2']] : []), ['photo', 'Photo mode', 'Freeze and look around', 'M4 8h4l2-3h4l2 3h4v11H4zM12 10a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7'],
-      ...(G.sandbox ? [['sandbox', G.drill ? 'Practice menu' : 'Sandbox controls', G.drill ? G.drill.D.n : 'Fly anything', 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4']] : [['board', 'Dispatch board', first ? 'After your licence' : Missions.cur ? 'One job in progress' : 'Find a job', 'M5 4h14v17H5zM9 2h6v4H9zM8 11h8M8 15h8'], ['office', 'Airline office', first ? 'After your licence' : fmt(S.cash), 'M4 21V8l8-5 8 5v13zM9 21v-6h6v6M9 10h.1M15 10h.1'], ['crew', 'Pilots', first ? 'After your licence' : `${(S.crew || []).filter(c => c.on).length} flying for you`, 'M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8M4 21c0-5 3-7 8-7s8 2 8 7M8 5h8'], ['emerg', 'Emergencies', first ? 'After your licence' : Dis.alarm && !Dis.alarm.done ? 'Happening now' : `${Dis.stars(S)} of ${Dis.all} stars`, 'M12 3l10 18H2zM12 9v6M12 17.500v.5'], ['dares', 'Landing challenges', first ? 'After your licence' : `${Dares.stars(S)} of ${Dares.all} stars`, 'M3 20h18M4 8l9 5 6 1c2 0 2 2 0 2H9zM12 3l1 2 2 .3-1.5 1.4.4 2L12 7.700l-1.900 1 .4-2L9 5.300 11 5z'], ['school', 'Flight school', plural(Object.values(S.rat).filter(Boolean).length, 'licence'), 'M2 9l10-5 10 5-10 5zM6 11v5c4 3 8 3 12 0v-5M22 9v6']])];
-    UI.act = { x: () => UI.show(null), app: k => { if (k === 'car') { UI.show(null); return Drive.call(); } if (k === 'photo') return Photo.open(); if (k === 'replay') return Replay.open(); UI.show(k); } };
-    return `<div class="sheet s tab"><header><div><h2>${esc(S.name)}</h2><p>${clockStr()}${G.sandbox ? '' : `, day ${Biz.b.day}`}</p></div><button data-a="x">Put away</button></header><div><div class="apps">${T.map(([k, a, b, p]) => `<button data-a="app" data-v="${k}" ${first && /board|office|crew|dares|emerg/.test(k) ? 'disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg><b>${a}</b><span>${esc(b)}</span></button>`).join('')}</div></div></div>`;
   },
   learn() {
     const L = SET.les || {}, n = LESSONS.filter(l => Learn.open(l.k)).length; UI.act = { x: () => UI.show('tablet'), les: k => UI.show('lesson', { k }) };
