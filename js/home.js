@@ -20,8 +20,8 @@ const HOMEF = {
   shelf: ['Shelf', 'Inside', [['Books', 0], ['Model of your plane', 400], ['Globe', 160], ['Trophies', 220]]],
   lamp: ['Lamp', 'Inside', [['Floor lamp', 0, 0xfff0c2], ['Lava lamp', 130, 0xff6fae], ['Aquarium', 520, 0x4fd0e8]]]
 };
-MAT.room = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffe3bd, emissiveIntensity: .3 });
-MAT.room.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor;'); }; // colours stay colours when the lamps are on
+MAT.room = Gfx.inside(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffe3bd, emissiveIntensity: .3 }), 1, 'room');
+{ const base = MAT.room.onBeforeCompile; MAT.room.onBeforeCompile = s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;'); }; } // colours stay colours when the lamps are on
 MAT.pane = new THREE.MeshLambertMaterial({ color: 0xbfe2f2, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide });
 const Home = {
   W: 6, Z0: -2, Z1: 7, H: 2.9, F: .2, RANGE: 17, t: 0, in: false,

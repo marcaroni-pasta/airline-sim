@@ -138,13 +138,13 @@ function buildSea() {
   sea = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000, 24, 24).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
     uniforms: seaU,
     vertexShader: `varying vec3 w; void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;vec4 v=viewMatrix*p;gl_Position=projectionMatrix*v;}`,
-    fragmentShader: `precision highp float; varying vec3 w; uniform float time,near,far,chop; uniform vec3 deep,shal,sky,sun,sunCol,fogC; uniform sampler2D map; uniform vec3 shore;
+    fragmentShader: `precision highp float; varying vec3 w; uniform float time,near,far,chop; uniform vec3 deep,shal,sky,sun,sunCol,fogC; uniform sampler2D map,mir,gEnv;uniform float envK; uniform mat4 mirM; uniform float mirK; uniform vec3 shore;
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     float wv(vec2 p){return n(p*.045+time*.12)*1.6+n(p*.13-time*.2)*.7+n(p*.4+time*.35)*.25;}
     void main(){float dep=length(w-cameraPosition);float fade=1./(1.+dep*.0022);float e=1.2+dep*.012;float a=wv(w.xz);vec3 N=normalize(vec3((a-wv(w.xz+vec2(e,0.)))*.5*fade*chop,e*.55,(a-wv(w.xz+vec2(0.,e)))*.5*fade*chop));
     vec3 V=normalize(cameraPosition-w);float sh=texture2D(map,(w.xz-shore.xy)/shore.z).r;
     vec3 c=mix(deep,shal,smoothstep(.12,.95,sh));float foam=smoothstep(.9,.97,sh+(a-1.2)*.05);
-    float fr=pow(1.-max(dot(N,V),0.),4.);c=mix(c,sky,clamp(fr*.75,0.,1.));float sp=pow(max(dot(N,normalize(V+sun)),0.),160.);c+=sunCol*sp*1.4;c=mix(c,sky*.35+vec3(.62)*length(sunCol)*.8,foam*.55);
+    float fr=pow(1.-max(dot(N,V),0.),4.);vec3 R=reflect(-V,N);vec3 rf=envK>.5?textureLod(gEnv,vec2(atan(R.z,R.x)*.159155+.5,asin(clamp(R.y,.01,1.))*.31831+.5),1.5).rgb:sky,rs=rf;if(mirK>.01){vec4 mq=mirM*vec4(w.x,0.,w.z,1.);vec2 mp=mq.xy/mq.w+N.xz*vec2(.055,.11)*(.35+.65*fade);vec3 mc=texture2D(mir,clamp(mp,.002,.998)).rgb;rf=mix(rs,pow(mc,vec3(2.2)),mirK);}c=mix(c,rf,clamp(fr*.8+.1*mirK,0.,1.));float sp=pow(max(dot(N,normalize(V+sun)),0.),240.);c+=sunCol*sp*1.2;c=mix(c,sky*.35+vec3(.62)*length(sunCol)*.8,foam*.55);
     c=mix(c,fogC,smoothstep(near,far,dep));gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }`
@@ -152,17 +152,17 @@ function buildSea() {
 }
 function buildSky() {
   sky = new THREE.Mesh(new THREE.SphereGeometry(13000, 32, 20), new THREE.ShaderMaterial({
-    uniforms: skyU, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: `varying vec3 d; void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 d; uniform vec3 top,bot,sun,glow; uniform float stars,flash,aur,time; float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+    uniforms: Object.assign({ cov: HDR.cov, cc: HDR.cc }, skyU), side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: `varying vec3 d; void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.99999;}`,
+    fragmentShader: `varying vec3 d; uniform vec3 top,bot,sun,glow; uniform float stars,flash,aur,time,cov; uniform vec3 cc; ${HDR.CIR} float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
     void main(){vec3 n=normalize(d);float y=max(n.y,0.);vec3 c=mix(bot,top,pow(y,.55));float s=max(dot(n,sun),0.);c+=glow*(pow(s,6.)*.35+pow(s,60.)*.5)+vec3(1.,.95,.8)*smoothstep(.9994,.9997,s)*(1.-stars);
     float m=max(dot(n,-sun),0.);c+=stars*vec3(.9,.93,1.)*(smoothstep(.9992,.9995,m)+pow(m,80.)*.12);
-    vec3 q=floor(n*190.);float r=h(q);c+=stars*step(.9975,r)*smoothstep(.02,.25,n.y)*(.4+.6*h(q+3.));if(aur>.01){float az=atan(n.z,n.x);for(int k=0;k<3;k++){float o=float(k),w=n.y-(.09+o*.16+.05*sin(az*2.+time*.05+o*2.)+.025*sin(az*5.-time*.08+o));float b=smoothstep(-.012,.02,w)*exp(-max(w,0.)*(8.-o*1.6)),ray=.55+.45*sin(az*64.+3.*sin(az*9.+time*.2)+time*.4+o*5.),pat=.25+.75*smoothstep(-.4,.7,sin(az*2.+o*2.1+time*.03));c+=aur*b*ray*pat*mix(vec3(.06,.95,.42),vec3(.6,.18,1.),smoothstep(.04,.26,w))*(k==0?.6:.42);}}c+=flash*vec3(.55,.6,.75);gl_FragColor=vec4(c,1.);
+    vec3 q=floor(n*190.);float r=h(q);c+=stars*step(.9975,r)*smoothstep(.02,.25,n.y)*(.4+.6*h(q+3.));if(aur>.01){float az=atan(n.z,n.x);for(int k=0;k<3;k++){float o=float(k),w=n.y-(.09+o*.16+.05*sin(az*2.+time*.05+o*2.)+.025*sin(az*5.-time*.08+o));float b=smoothstep(-.012,.02,w)*exp(-max(w,0.)*(8.-o*1.6)),ray=.55+.45*sin(az*64.+3.*sin(az*9.+time*.2)+time*.4+o*5.),pat=.25+.75*smoothstep(-.4,.7,sin(az*2.+o*2.1+time*.03));c+=aur*b*ray*pat*mix(vec3(.06,.95,.42),vec3(.6,.18,1.),smoothstep(.04,.26,w))*(k==0?.6:.42);}}c=mix(c,cc,cir(n,cov,time)*.5*(1.-cov*.6));c+=flash*vec3(.55,.6,.75);gl_FragColor=vec4(c,1.);
     #include <colorspace_fragment>
     }`
   })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   hemi = new THREE.HemisphereLight(0xffffff, 0x887766, 1); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(SET.quality > 1 ? 2048 : 1024); const s = sun.shadow.camera; { const r = SET.quality > 1 ? 170 : 110; s.left = s.bottom = -r; s.right = s.top = r; } s.near = 50; s.far = 900; sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
+  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(SET.quality > 1 ? 2048 : 1024); const s = sun.shadow.camera; { const r = SET.quality > 1 ? 170 : 110; s.left = s.bottom = -r; s.right = s.top = r; } s.near = 50; s.far = 900; sun.shadow.radius = SET.quality; sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
   scene.add(sun, sun.target);
   // clouds: camera-facing soft quads merged into one draw
   const P = [], C = [], n = 46, r = rng(5);
@@ -186,7 +186,7 @@ function buildSky() {
 }
 
 /* ---------- airports and cities ---------- */
-Gfx.init(); MAT.win = Gfx.wall(); MAT.part = Gfx.ground(); MAT.land = Gfx.land(); MAT.shiny = Gfx.shiny(); Gfx.skin(MAT.plane); Gfx.skin(MAT.glass, 1);
+Gfx.init(); MAT.win = Gfx.wall(); MAT.part = Gfx.ground(); MAT.land = Gfx.land(); MAT.shiny = Gfx.shiny(); Gfx.plain(MAT.flat); Gfx.skin(MAT.plane); Gfx.skin(MAT.glass, 1);
 MAT.lamp = new THREE.MeshLambertMaterial({ color: 0xfff2cc, emissive: 0xffe0a0, emissiveIntensity: 0 });
 
 /* City: a list of blocks. Each block owns vertex ranges in two merged meshes, so it can vanish on its own. */
@@ -460,14 +460,14 @@ function updateWorld(dt, focus) {
   scene.fog.color.copy(skyU.bot.value).addScalar(W.flash * .3); const vis = Lands.vis(wxNow.vis, focus.y); scene.fog.near = vis * .12; scene.fog.far = vis; seaU.near.value = vis * .12; seaU.far.value = vis; W.vis = vis;
   sun.color.lerpColors(a[3], b[3], u); sun.intensity = lerp(a[4], b[4], u) * Math.max(.06, 1 - dk * 1.2) * 1.9; hemi.intensity = lerp(a[5], b[5], u) * (1 - dk * .3) * 1.15 + W.flash * 3; hemi.color.copy(skyU.top.value).lerp(_c.setRGB(1, 1, 1), .62); hemi.groundColor.copy(skyU.bot.value).multiplyScalar(.55);
   const dir = sd.y > 0 ? sd : _v.copy(sd).negate(); _v2.set(dir.x, Math.max(dir.y, .16), dir.z).normalize(); sun.target.position.set(Math.round(focus.x / 4) * 4, focus.y, Math.round(focus.z / 4) * 4); sun.position.copy(sun.target.position).addScaledVector(_v2, 420);
-  seaU.time.value += dt; seaU.deep.value.set(I.theme === 'volcano' ? 0x123247 : 0x0a4a73).multiplyScalar(.12 + day * .88).lerp(grey, dk * .45); seaU.shal.value.set(I.theme === 'coral' ? 0x43d6c6 : 0x2ba6b5).multiplyScalar(.12 + day * .88).lerp(grey, dk * .4); seaU.sunCol.value.copy(sun.color).multiplyScalar((1 - dk) * (day * .9 + .1)); seaU.chop.value = .7 + wxNow.wind * .09;
+  seaU.time.value += dt; seaU.deep.value.set(I.theme === 'volcano' ? 0x123247 : 0x0a4a73).multiplyScalar(.12 + day * .88).lerp(grey, dk * .45); seaU.shal.value.set(I.theme === 'coral' ? 0x43d6c6 : 0x2ba6b5).multiplyScalar(.12 + day * .88).lerp(grey, dk * .4); { const k = lerp(.42, 1, sstep(-.02, .42, sd.y)); seaU.deep.value.multiplyScalar(k); seaU.shal.value.multiplyScalar(k); } seaU.sunCol.value.copy(sun.color).multiplyScalar((1 - dk) * (day * .9 + .1)); seaU.chop.value = .7 + wxNow.wind * .09;
   sea.position.set(camera.position.x, 0, camera.position.z); sea.position.y = W.sink || 0; sky.position.copy(camera.position);
   const cu = clouds.material.uniforms; cu.off.value.addScaledVector(W.wind, dt * 1.4); cu.col.value.copy(sun.color).lerp(_c.setRGB(1, 1, 1), .5).multiplyScalar(.1 + day * .9).lerp(grey, dk); if (fk) cu.col.value.lerp(skyU.bot.value, fk); cu.low.value.copy(cu.col.value).multiplyScalar(.7).lerp(skyU.bot.value, .35); cu.op.value = .34 + dk * .3;
   // precipitation
   const ru = rain.material.uniforms; const flakes = Xmas.on && wxNow.rain <= .04 && !w.tint && !I.reg; rain.visible = (wxNow.rain > .04 || flakes) && focus.y < 1500; if (rain.visible) { const snow = Xmas.on && !I.reg && !w.tint, soft = snow || Lands.soft.has(W.local) || W.local === 'Snow' || W.local === 'Ash fall' || W.local === 'Eruption' || W.local === 'Dust storm'; ru.vel.value.set(W.wind.x * (soft ? 2 : 1), soft ? -4 : -28, W.wind.z * (soft ? 2 : 1)); ru.off.value.addScaledVector(ru.vel.value, dt); for (const q of ['x', 'y', 'z']) ru.off.value[q] %= 600; ru.op.value = flakes ? .55 : snow ? .6 + wxNow.rain * .4 : wxNow.rain * .5; ru.streak.value = soft ? .03 : .05; ru.col.value.set(w.tint || (snow ? 0xffffff : 0xbfd4e4)).multiplyScalar(.35 + day * .75); }
   if (W.local === 'Thunderstorm' && Math.random() < dt / 7) { W.flash = 1; const d = rand(400, 2600), an = rand(6.283); FX.bolt(focus.x + Math.cos(an) * d, focus.z + Math.sin(an) * d); SFX.thunder(d); }
   // lights
-  const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); Safe.run('surfaces', () => Gfx.tick()); Safe.run('city', () => Metro.tick(dt)); MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
+  const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); Safe.run('surfaces', () => Gfx.tick()); Safe.run('sky light', () => HDR.tick(dt)); Safe.run('city', () => Metro.tick(dt)); MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
   Safe.run('airport lights', () => { for (const A of live.values()) {
     const lit = wxNow.vis < 3300 || W.lights > .3; A.lights.material.uniforms.op.value = Math.max(W.lights, wxNow.vis < 2000 ? .9 : .12); if (A.appr) { A.appr.material.uniforms.op.value = lit ? 1 : 0; A.appr.material.uniforms.far.value = wxNow.vis * 1.35; } A.pools.material.opacity = W.lights * .55; A.sock.rotation.set(clamp(.9 - sp * .09, 0, .9), Math.atan2(W.wind.x, W.wind.z) - A.a.rot, 0);
     for (const p of A.papi) { toLocal(A.a, focus.x, focus.z, _l); const d = Math.abs(_l.z - p.z), deg = Math.atan2(focus.y - A.a.el - 2, d) * 57.3, c = p.pts.geometry.attributes.color; for (let k = 0; k < 4; k++) { const white = deg > 2.6 + k * 1.1; c.setXYZ(k, 1, white ? 1 : .08, white ? .95 : .05); } c.needsUpdate = true; }

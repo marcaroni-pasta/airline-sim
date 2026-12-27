@@ -7,7 +7,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure * .62; float p = max(color.r, max(color.g, max(color.b, .0001))); vec3 a = gFilm(color), b = color / p * gFilm(vec3(p)); color = mix(a, b, .72); float l = dot(color, vec3(.3, .59, .11)); color = max(mix(vec3(l), color, 1.02), 0.); return mix(color, color * color * (3. - 2. * color), .1); }`);
 const gpick = (r, a) => a[Math.floor(r() * a.length)];
 const Gfx = {
-  N: 512, U: { gD: { value: null }, gF: { value: null }, gB: { value: null }, gLit: { value: 0 }, gSunC: { value: new THREE.Color() } },
+  N: 512, U: { gD: { value: null }, gF: { value: null }, gB: { value: null }, gLit: { value: 0 }, gWet: { value: 0 }, gEnv: { value: null }, gSunC: { value: new THREE.Color() } },
   /* surfaces: number in the stack, and how many metres one picture covers */
   S: { asphalt: 0, slab: 1, grass: 2, rock: 3, sand: 4, snow: 5, dirt: 6, concrete: 7, brick: 8, plaster: 9, metal: 10, wood: 11, roof: 12, paint: 13 }, M: [7, 4.8, 5, 14, 6, 9, 6, 9, 2.4, 6, 3.2, 2.8, 5, 5],
   /* fronts: number, width of one bay and height of one floor in metres, the surface close by */
@@ -88,9 +88,18 @@ const Gfx = {
   init() { if (LITE) Gfx.T = 256; Object.assign(Gfx.U, { gTop: skyU.top, gBot: skyU.bot, gSun: skyU.sun }); const L = Gfx.noise(); Gfx.U.gD.value = Gfx.surfaces(L); const [f, b] = Gfx.fronts(L); Gfx.U.gF.value = f; Gfx.U.gB.value = b; },
   /* shared pieces of shader: the sky as seen in a mirror, and bumps without tangents */
   get GL() { return `#define GQ ${Gfx.Q}\n#define GN ${Gfx.T.toFixed(1)}\n` + Gfx.GL0; },
-  GL0: `uniform highp sampler2DArray gD, gF, gB; uniform float gLit; uniform vec3 gTop, gBot, gSun, gSunC; varying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;
+  GL0: `uniform highp sampler2DArray gD, gF, gB; uniform sampler2D gEnv; uniform float gLit, gWet; uniform vec3 gTop, gBot, gSun, gSunC; varying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;
     float gh(vec2 p){ p = fract(p * vec2(.1031, .1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
-    vec3 gSky(vec3 r, float city){ vec3 c = mix(gBot, gTop, pow(max(r.y, 0.), .55)); float az = atan(r.z, r.x) * 7., k = floor(az), u = fract(az), hh = mix(gh(vec2(k, 7.)), gh(vec2(k + 1., 7.)), smoothstep(.8, 1., u)); hh = (.05 + .4 * hh * hh) * city; vec3 b = gBot * mix(.16, .3, gh(vec2(k, 3.))) * vec3(1., .95, .88); c = mix(b, c, smoothstep(hh - .05, hh + .05, r.y)); c = mix(c, gBot * .13, smoothstep(.0, -.06, r.y)); return c + gSunC * pow(max(dot(r, gSun), 0.), 420.) * 5. * step(hh, r.y); }
+    vec3 gEnvAt(vec3 r, float ro){
+#if GQ > 0
+      return textureLod(gEnv, vec2(atan(r.z, r.x) * .159155 + .5, asin(clamp(r.y, -1., 1.)) * .31831 + .5), ro * 6.).rgb;
+#else
+      return mix(gBot, gTop, pow(max(r.y, 0.), .55));
+#endif
+    }
+    /* what a surface mirrors: the sky, a skyline (city = how high) and the sun. ro = roughness, 0 is a mirror */
+    vec3 gSky(vec3 r, float city, float ro){ vec3 c = gEnvAt(vec3(r.x, max(r.y, .01), r.z), ro); float az = atan(r.z, r.x) * 7., k = floor(az), u = fract(az), hh = mix(gh(vec2(k, 7.)), gh(vec2(k + 1., 7.)), smoothstep(.8, 1., u)), so = .05 + ro * .3; hh = (.05 + .4 * hh * hh) * city; vec3 b = gBot * mix(.16, .3, gh(vec2(k, 3.))) * vec3(1., .95, .88); c = mix(b, c, smoothstep(hh - so, hh + so, r.y)); c = mix(c, gBot * .13, smoothstep(.0, -.06 - ro * .3, r.y)); return c + gSunC * pow(max(dot(r, gSun), 0.), mix(420., 18., sqrt(ro))) * mix(5., .5, sqrt(ro)) * step(hh, r.y); }
+    vec3 gSky(vec3 r, float city){ return gSky(r, city, .04); }
     vec3 gBump(vec3 n, vec3 T, vec3 U, vec2 d, float k){ return normalize(n + (T * d.x + U * d.y) * k); }`,
   VERT: s => { Object.assign(s.uniforms, Gfx.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal; vGw = (modelMatrix * vec4(position, 1.)).xyz;'); },
   /* walls with windows. Vertex data: uv in bays and floors, sty = front number + surface / 100 */
@@ -108,9 +117,9 @@ const Gfx = {
  gWarm = cw * vec3(1., .6, .28) * gLit * .13 * exp(-max(vGp.y, 0.) / 7.); diffuseColor.rgb = cw;`)
         .replace('#include <normal_fragment_maps>', `vec3 gT = an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gN = normalize(vGn); float fl = an.x > an.z ? -sign(vGn.x) : sign(vGn.z); vec2 bd = (fb.rg - .5) * 2. * vec2(fl, 1.) + (dt.ba - .5) * wl * .9; vec3 bn = gBump(gN, gT, vec3(0., 1., 0.), bd, .8);
           normal = normalize((viewMatrix * vec4(gM3 * bn, 0.)).xyz);
-          { highp vec2 ce = floor(vUw * (nc == 2. ? 1. : 2.)); float r1 = gh(ce + ly * 7.), r2 = gh(ce.yx + 31.); vec3 wn = normalize(gM3 * gN + (vec3(r1, r2, gh(ce + 77.)) - .5) * .035); vec3 V = normalize(vGw - cameraPosition), rf = reflect(V, wn); float f = pow(1. - max(dot(-V, wn), 0.), 4.);
-            gRf = gGl * mix(ly == 2. || ly == 5. ? .5 : .24, .95, f); gEm = gSky(rf, 1.) * gRf;
-            
+          gRf = 0.; gEm = gRoom = vec3(0.); if (gGl > .02) { highp vec2 ce = floor(vUw * (nc == 2. ? 1. : 2.)); float r1 = gh(ce + ly * 7.), r2 = gh(ce.yx + 31.); vec3 wn = normalize(gM3 * gN + (vec3(r1, r2, gh(ce + 77.)) - .5) * .035); vec3 V = normalize(vGw - cameraPosition), rf = reflect(V, wn); float f = pow(1. - max(dot(-V, wn), 0.), 4.);
+            gRf = gGl * mix(ly == 2. || ly == 5. ? .5 : .24, .95, f); gEm = gSky(rf, 1., .03 + .3 * smoothstep(.45, .75, textureLod(gD, vec3(mp / 4.3, 6.), 2.).r)) * gRf;
+
 #if GQ > 0
             vec2 rb = fract(vUw); vec3 rd = vec3(dot(V, gM3 * gT) * fl, V.y, max(.05, -dot(V, gM3 * gN))); rd.xy *= nc == 2. ? vec2(.5, .7) : vec2(1.); vec3 iv = 1. / rd; float tx = rd.x > 0. ? (1. - rb.x) * iv.x : -rb.x * iv.x, ty = rd.y > 0. ? (.9 - rb.y) * iv.y : -rb.y * iv.y, tz = 1.1 * iv.z, tt = max(0., min(min(abs(tx), abs(ty)), tz)); vec3 hp = vec3(rb, 0.) + rd * tt; float dp = clamp(hp.z / 1.1, 0., 1.); vec2 cl = floor(vUw);
             vec3 wc = mix(vec3(.62, .54, .44), vec3(.42, .5, .54), gh(cl + 9.)); float bk = step(tz, min(abs(tx), abs(ty)) + .001); if (bk > .5) { vec2 g = hp.xy * vec2(7., 5.); wc *= .55 + .6 * gh(floor(g) + cl * 3.) * step(.12, fract(g.y)); } else if (abs(ty) < abs(tx)) wc *= rd.y > 0. ? 1.25 : .5; else wc *= .8; gRoom = wc * mix(1., .5, dp);
@@ -126,13 +135,20 @@ const Gfx = {
   ground(o = {}) {
     const m = new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, o.mat)); m.onBeforeCompile = s => {
       Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.fix === undefined ? 'attribute float lay;' : ''} varying float vLy; varying mat3 vMm;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvLy = ${o.fix === undefined ? 'lay' : o.fix.toFixed(1)}; vMm = mat3(modelMatrix);`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying float vLy; varying mat3 vMm; float gRf; vec3 gEm; const float gMt[14] = float[14](${Gfx.M.map(v => v.toFixed(1)).join(',')});`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying float vLy; varying mat3 vMm; float gRf; vec3 gEm, gRef; const float gMt[14] = float[14](${Gfx.M.map(v => v.toFixed(1)).join(',')});`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           int gi = int(vLy + .5); vec3 gn = normalize(vGn), an = abs(gn); highp vec2 q = an.y > .6 ? vGp.xz : an.x > an.z ? vec2(vGp.z, vGp.y) : vec2(vGp.x, vGp.y); float me = gMt[gi]; vec4 d1 = texture(gD, vec3(q / me, float(gi))), d2 = texture(gD, vec3(q.yx / (me * 5.3) + .37, float(gi)));
           float d3 = texture(gD, vec3(q / 173., 6.)).r, wq = max(fwidth(q.x), fwidth(q.y)); if (gi == 0) d1.r = mix(d1.r, .5, smoothstep(.02, .14, wq) * .85); float dl = d1.r * 2. * mix(1., d2.r * 2., gi == 0 ? .3 : .45) * mix(1., d3 * 2., .3); if (gi == 7) dl *= .72; if (an.y < .6 && gi != 2) { float g1 = texture(gD, vec3(q.x / 3.1, q.y / 23., 6.)).r; dl *= 1. - .18 * smoothstep(.5, .78, g1) * smoothstep(.4, .7, d3); } else if (gi < 2 || gi == 7) dl *= 1. - .15 * smoothstep(.55, .8, texture(gD, vec3(q.yx / 29. + .6, 6.)).r); diffuseColor.rgb *= dl * vec3(1. + (d1.g + d2.g - 1.) * .35, 1., 1. - (d1.g + d2.g - 1.) * .35);`)
         .replace('#include <normal_fragment_maps>', `vec3 gT = an.y > .6 ? vec3(1., 0., 0.) : an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gU = an.y > .6 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); vec3 bn = normalize(gn + (gT * (d1.b - .5) + gU * (d1.a - .5)) * (gi == 0 ? .6 : 1.2)); normal = normalize((viewMatrix * vec4(vMm * bn, 0.)).xyz);
-          { vec3 V = normalize(vGw - cameraPosition), wn = normalize(vMm * bn), H = normalize(gSun - V); float gl = gi == 0 ? .12 : gi == 13 ? .2 : gi == 1 || gi == 7 ? .1 : .03; float f = pow(1. - max(dot(-V, wn), 0.), 5.); gEm = gSunC * pow(max(dot(wn, H), 0.), 22.) * gl * .5; gRf = f * gl; }`)
-        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n').replace('#include <opaque_fragment>', 'outgoingLight += gEm * clamp(length(reflectedLight.directDiffuse) * 6., 0., 1.); outgoingLight = mix(outgoingLight, gBot, gRf) + (gi < 2 ? diffuseColor.rgb * vec3(1., .62, .3) * gLit * .07 : vec3(0.));\n#include <opaque_fragment>');
+          { vec3 V = normalize(vGw - cameraPosition), wn = normalize(vMm * bn), H = normalize(gSun - V); float gl = gi == 0 ? .12 : gi == 13 ? .2 : gi == 1 || gi == 7 ? .1 : .03, ro = clamp((gi == 0 ? .62 : gi == 13 ? .4 : .8) + (d1.r - .5) * .7 + (d3 - .5) * .5, .12, 1.);
+          #if GQ > 0
+            float wt = gWet * step(.9, an.y), pu = wt * smoothstep(.5, .62, texture(gD, vec3(q / 23., 6.)).r + (.5 - d1.r) * .25); wn = normalize(mix(wn, vec3(0., 1., 0.), pu * .97)); ro = mix(ro, mix(.45, .03, pu), wt); gl = mix(gl, mix(.35, .9, pu), wt); diffuseColor.rgb *= 1. - wt * mix(.35, .6, pu);
+            float f = .03 + .97 * pow(1. - max(dot(-V, wn), 0.), 5.); gRf = f * gl * mix(1., 1. - ro * .5, wt); gEm = gSunC * pow(max(dot(wn, H), 0.), mix(300., 8., sqrt(ro))) * gl * mix(1.6, .18, sqrt(ro)); gRef = gSky(reflect(V, wn), .25, ro);
+          #else
+            float f = pow(1. - max(dot(-V, wn), 0.), 5.); gEm = gSunC * pow(max(dot(wn, H), 0.), 22.) * gl * .5; gRf = f * gl; gRef = gBot;
+          #endif
+          }`)
+        .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n').replace('#include <opaque_fragment>', 'outgoingLight += gEm * clamp(length(reflectedLight.directDiffuse) * 6., 0., 1.); outgoingLight = mix(outgoingLight, gRef, gRf) + (gi < 2 ? diffuseColor.rgb * vec3(1., .62, .3) * gLit * .07 : vec3(0.));\n#include <opaque_fragment>');
     }; m.customProgramCacheKey = () => 'gfxground' + Gfx.Q + (o.fix ?? ''); return m;
   },
   /* the land. mix = how much sand, grass, rock and snow lies here; the vertex colour tints it. Far away the small pattern fades into a larger one */
@@ -154,7 +170,7 @@ const Gfx = {
         .replace('#include <color_fragment>', `#include <color_fragment>
           { highp vec2 q = vGp.xz, dx = dFdx(q), dy = dFdy(q); vec3 c = vec3(0.); vec2 b = vec2(0.); float t = 0.; float br = texture(gD, vec3(q / 90., 6.)).r * 2. - 1., lg = texture(gD, vec3(q / 700., 6.)).r * 2. - 1.; vec4 w = clamp((vMix - .5) * 2.6 + .5 + br * .5, 0., 1.) * step(.01, vMix); w /= max(.001, w.x + w.y + w.z + w.w);
           vec3 an = abs(normalize(vGn)); highp vec2 rq = an.y > .75 ? q : an.x > an.z ? vGp.zy : vGp.xy; gAdd(4., 6., w.x, q, dx, dy, c, b, t); gAdd(2., 5., w.y, q, dx, dy, c, b, t); gAdd(3., 26., w.z, rq, dFdx(rq), dFdy(rq), c, b, t); gAdd(5., 9., w.w, q, dx, dy, c, b, t);
-          c /= max(t, .001); gBd = b / max(t, .001); diffuseColor.rgb *= c * (1. + lg * .5 + br * .16); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.2, 1.05, .82), clamp(lg * 1.4 + .1, 0., 1.) * w.y * .7);
+          c /= max(t, .001); gBd = b / max(t, .001); diffuseColor.rgb *= c * (1. + lg * .5 + br * .16); diffuseColor.rgb *= 1. - gWet * .28; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.2, 1.05, .82), clamp(lg * 1.4 + .1, 0., 1.) * w.y * .7);
           if (vFarm < -.02) { float fo = smoothstep(.12, .5, -vFarm + br * .35), far = smoothstep(120., 800., distance(vGw, cameraPosition)); vec4 l1 = texture(gD, vec3(q / 47., 6.)), l2 = texture(gD, vec3(q.yx / 19. + .2, 3.)); float cr = l1.r * l2.r * 4.; vec3 leaf = vec3(.075, .108, .034) * (.35 + .75 * cr) * (1. + vec3(.5, .1, -.1) * lg); diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * vec3(.66, .6, .5), leaf, far), fo); gBd = mix(gBd, (l1.ba - .5) * 2.2, far * fo); }
           if (vFarm > .02) { highp vec2 f = mat2(.86, .5, -.5, .86) * q + vec2(sin(q.y / 310.), sin(q.x / 270.)) * 22.; float row = floor(f.y / 128.), wd = 150. + 90. * gh(vec2(row, 3.)); highp vec2 id = vec2(floor(f.x / wd + row * .37), row), e = vec2(fract(f.x / wd + row * .37) * wd, fract(f.y / 128.) * 128.); float ed = min(min(e.x, wd - e.x), min(e.y, 128. - e.y)), k = gh(id + 9.); vec3 t = k < .24 ? vec3(.42, .3, .09) : k < .42 ? vec3(.16, .1, .055) : k < .62 ? vec3(.1, .17, .035) : k < .7 ? vec3(.36, .33, .05) : k < .75 ? vec3(.2, .13, .3) : vec3(.15, .2, .06); float l = dot(diffuseColor.rgb, vec3(.33)) / .11;
             float rw = sin((k < .5 ? f.x : f.y) * 2.1) * .5 + .5; rw = mix(rw, .5, clamp(fwidth(f.x) * 1.2, 0., 1.)); t *= mix(.72, 1.2, rw) * clamp(l, .6, 1.5); t = mix(vec3(.035, .06, .02) * clamp(l, .7, 1.3), t, smoothstep(2.2, 3.6, ed + br * 3.)); diffuseColor.rgb = mix(diffuseColor.rgb, t, smoothstep(.35, .6, vFarm + br * .1)); } }`)
@@ -171,7 +187,7 @@ const Gfx = {
         gI = modelMatrix * instanceMatrix;
         #endif
         vRaw = color; vGn = mat3(gI) * normal; vGw = (gI * vec4(position, 1.)).xyz;`);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRaw;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying vec3 vRaw;`).replace('#include <color_fragment>', 'diffuseColor.rgb *= min(vRaw.r, min(vRaw.g, vRaw.b)) > .95 ? vColor : vRaw;').replace('#include <opaque_fragment>', `{ vec3 n = normalize(vGn), V = normalize(vGw - cameraPosition), r = reflect(V, n); float f = pow(1. - max(dot(-V, n), 0.), 4.); vec3 c = vRaw; float gl = step(.0055, c.b) * step(c.r * 1.55, c.b) * step(c.b, .02), rub = (1. - gl) * (1. - smoothstep(.01, .03, max(c.r, max(c.g, c.b)))); outgoingLight += gSky(r, .6) * (mix(.09, .3, gl) + f * .45) * (1. - rub * .93); }\n#include <opaque_fragment>`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRaw;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying vec3 vRaw;`).replace('#include <color_fragment>', 'diffuseColor.rgb *= min(vRaw.r, min(vRaw.g, vRaw.b)) > .95 ? vColor : vRaw;').replace('#include <opaque_fragment>', `{ vec3 n = normalize(vGn), V = normalize(vGw - cameraPosition), r = reflect(V, n); float f = pow(1. - max(dot(-V, n), 0.), 4.); vec3 c = vRaw; float gl = step(.0055, c.b) * step(c.r * 1.55, c.b) * step(c.b, .02), rub = (1. - gl) * (1. - smoothstep(.01, .03, max(c.r, max(c.g, c.b)))); outgoingLight += gSky(r, .6, mix(.03, .14, texture(gD, vec3(vGp.xz / 1.3, 6.)).r)) * (mix(.09, .3, gl) + f * .45) * (1. - rub * .93); }\n#include <opaque_fragment>`);
     }; m.customProgramCacheKey = () => 'gfxshiny' + Gfx.Q; return m;
   },
   /* the skin of a plane: painted metal sheets with seams and rows of rivets, a coat of lacquer that mirrors the sky, streaks of dirt. lay = size of one sheet in metres. The colours stay those of the paint job */
@@ -186,10 +202,50 @@ const Gfx = {
             if (near > .01) { vec2 r1 = vec2(abs(c.x - .035), (fract(q.y / sp) - .5) * sp), r2 = vec2((fract(q.x / sp) - .5) * sp, abs(c.y - .035)); float rr = .0065, aa = max(fw.x, fw.y) * .9; rv = max(1. - smoothstep(rr - aa, rr + aa, length(r1)), 1. - smoothstep(rr - aa, rr + aa, length(r2))) * near; }
             float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), mn = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)); gMetal = step(mx - mn, .09) * smoothstep(.25, .33, mx) * (1. - smoothstep(.45, .6, mx)); float dk = smoothstep(.015, .05, mx);
             vec4 g1 = texture(gD, vec3(q.x / 5.5, q.y / 1.6, 9.)), g2 = texture(gD, vec3(q / 2.3, 7.)); float pan = gh(floor(u) + 3.) - .5, st = texture(gD, vec3(q.x / 9., q.y / .8, 6.)).r - .5; diffuseColor.rgb *= 1. + (pan * .09 + (g1.r - .5) * .35 + (g2.r - .5) * .22 + st * .28 * smoothstep(.3, -.6, n.y)) * dk; diffuseColor.rgb *= mix(1., .82, smoothstep(-.1, -.9, n.y)); diffuseColor.rgb *= 1. - (seam * .46 + rv * .25) * dk; gHaze = vec3(1. - seam * .8 - rv * .4) * (.75 + g1.r * .5) * dk; }`)
-        .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vMm * normalize(vGn)); ${glass ? '' : `{ vec2 q = vec2(vGp.z, vGp.y + vGp.x); vec4 w = texture(gD, vec3(q / 3.1, 9.)); n = normalize(n + (vec3(w.b, w.a, w.b) - .5) * .05); }`} vec3 V = normalize(vGw - cameraPosition), r = reflect(V, n); float f = pow(1. - max(dot(-V, n), 0.), 5.); vec3 m = gSky(r, .25); if (r.y < 0.) m = mix(gBot, gBot * .42, smoothstep(0., -.25, r.y));
+        .replace('#include <opaque_fragment>', `{ vec3 n = normalize(vMm * normalize(vGn)); ${glass ? '' : `{ vec2 q = vec2(vGp.z, vGp.y + vGp.x); vec4 w = texture(gD, vec3(q / 3.1, 9.)); n = normalize(n + (vec3(w.b, w.a, w.b) - .5) * .05); }`} vec3 V = normalize(vGw - cameraPosition), r = reflect(V, n); float f = pow(1. - max(dot(-V, n), 0.), 5.); vec3 m = gSky(r, .25, ${glass ? '.03' : "mix(.05, .42, texture(gD, vec3(vGp.zy / 2.7, 6.)).r) + gMetal * .12"}); if (r.y < 0.) m = mix(gBot, gBot * .42, smoothstep(0., -.25, r.y));
           ${glass ? 'outgoingLight = outgoingLight * .5 + m * (.1 + .7 * f);' : 'm = mix(m, vec3(dot(m, vec3(.3, .5, .2))), gMetal * .75); float k = mix(.05, .5, gMetal) + f * .32; k *= gHaze.x; outgoingLight = outgoingLight * (1. - k * mix(.6, .9, gMetal)) + m * k * mix(vec3(1.), diffuseColor.rgb * 1.7, gMetal);'} }\n#include <opaque_fragment>`);
     }; m.customProgramCacheKey = () => 'gfxskin' + Gfx.Q + (glass ? 1 : 0); return m;
   },
+  /* rooms, cockpits and cabins. The colour says what it is: brown = wood, strong colours = woven cloth, greys = moulded plastic with a fine grain, joints and screws. sc = metres per unit */
+  inside(m, sc = 1, key = '') {
+    m.onBeforeCompile = s => {
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying mat3 vMm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMm = mat3(modelMatrix);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying mat3 vMm; vec2 gBd; float gSh;`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 an = abs(normalize(vGn)); highp vec2 q = (an.y > .7 ? vGp.xz : an.x > an.z ? vec2(vGp.z, vGp.y) : vGp.xy) * ${sc.toFixed(2)}; { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, .001), fw = max(fwidth(q.x), fwidth(q.y)), fine = 1. - smoothstep(.0012, .005, fw), mid = 1. - smoothstep(.006, .03, fw);
+          float wood = step(c.b * 1.25, c.g) * step(c.g * 1.15, c.r) * step(.03, c.r) * step(sat, .93), cloth = (1. - wood) * smoothstep(.45, .6, sat); vec4 g1 = texture(gD, vec3(q / .13, 0.)), g2 = texture(gD, vec3(q.yx / 1.7 + .3, 6.)), w1 = texture(gD, vec3(an.y > .7 ? q / 1.6 : q.yx / 1.6, 11.));
+          vec2 th = sin(q * 1100.); float we = (th.x * th.y) * .5 + .5; float d = 1. + (g2.r - .5) * .22; gBd = (g1.ba - .5) * .3 * mid; gSh = 1.;
+          d *= mix(1., mix(.68, 1.18, we), cloth * fine); if (cloth > .5) { vec2 t2 = sin(q * 520.); d *= 1. + t2.x * t2.y * .13 * mid + (g1.r - .5) * .4 * mid; float ch = abs(fract(q.x / .115) - .5) * 2.; d *= mix(1., .72 + .34 * sqrt(ch), .8 * (1. - smoothstep(.01, .05, fw))); } if (wood > .5) { c = mix(vec3(dot(c, vec3(.3, .59, .11))), c, .8); d *= mix(1., w1.r * 2., .85); gBd = (w1.ba - .5) * 1.2; }
+          if (cloth < .5 && wood < .5) { d *= 1. + (g1.r - .5) * .32 * mid; if (${key === 'room' ? 'false' : 'an.y < .7'}) { vec2 P = vec2(.62, .46), e = abs(fract(q / P + .5) - .5) * P; float ln = (1. - smoothstep(.0015, .0015 + fw * 1.2, min(e.x, e.y))) * min(1., .006 / fw); vec2 sq = e - .028; float sc = 1. - smoothstep(.005, .005 + fw, length(sq)); d *= 1. - .38 * ln - .3 * sc * mid; } }
+          gSh = (1. - cloth) * (1. - wood * .4); d *= mix(.74, 1.04, normalize(vMm * vGn).y * .5 + .5); diffuseColor.rgb = c * d; if (mx < .03) diffuseColor.rgb += vec3(.012, .013, .014) * (.6 + g1.r * .8) * (1. - cloth); }`)
+        .replace('#include <normal_fragment_maps>', `{ vec3 gT = an.y > .7 ? vec3(1., 0., 0.) : an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gU = an.y > .7 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); vec3 b = vMm * (gT * gBd.x + gU * gBd.y); normal = normalize(normal + (viewMatrix * vec4(b, 0.)).xyz * .6); }`)
+        .replace('#include <opaque_fragment>', `{ vec3 V = normalize(vGw - cameraPosition), n = normalize((vec4(normal, 0.) * viewMatrix).xyz); float f = pow(1. - abs(dot(V, n)), 4.); outgoingLight += gBot * (.006 + .075 * f) * gSh${key ? '' : ' + diffuseColor.rgb * vec3(1., .93, .82) * (.1 + .16 * (1. - gBot.b))'}; }\n#include <opaque_fragment>`);
+    }; m.customProgramCacheKey = () => 'gfxinside' + Gfx.Q + key + sc; return m;
+  },
+  /* light that goes through: leaves glow when the sun is behind them, skin has a soft red edge between light and shadow. k = GLSL for how much and in which colour */
+  thru(s, leaf) {
+    s.fragmentShader = s.fragmentShader.replace('#include <lights_lambert_pars_fragment>', `#include <lights_lambert_pars_fragment>
+      #undef RE_Direct
+      #define RE_Direct gThru
+      void gThru(const in IncidentLight L, const in vec3 P, const in vec3 N, const in vec3 V, const in vec3 C, const in LambertMaterial m, inout ReflectedLight R){ RE_Direct_Lambert(L, P, N, V, C, m, R); vec3 c = m.diffuseColor; float d = dot(N, L.direction);
+        ${leaf ? 'float b = max(dot(-V, L.direction), 0.); R.directDiffuse += L.color * c * vec3(1.15, 1.25, .45) * (.28 * max(-d, 0.) + .1 + .55 * b * b * b) * .3183;' : 'float sk = step(c.b * 1.08, c.g) * step(c.g * 1.12, c.r) * smoothstep(.05, .12, c.r) * step(c.r, c.b * 4.5); R.directDiffuse += L.color * c * vec3(1., .3, .16) * sk * (max(0., d * .5 + .5) * (1. - max(d, 0.))) * .5 * .3183;'} }`);
+  },
+  leaves(m) { const f = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { f && f.call(m, s, r); if (Gfx.Q > 0) Gfx.thru(s, 1); }; m.customProgramCacheKey = () => 'gfxleaf' + (Gfx.Q > 0) + (f ? f.toString().length : 0); (Gfx.L ||= []).push(m); return m; },
+  /* everything else: a little wear and grain, so nothing is one flat colour */
+  plain(m) {
+    m.onBeforeCompile = s => { Gfx.VERT(s); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}`).replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 an = abs(normalize(vGn)); highp vec2 q = an.y > .7 ? vGp.xz : an.x > an.z ? vGp.zy : vGp.xy; float d = 1. + (texture(gD, vec3(q / 2.3, 6.)).r - .5) * .55;
+      #if GQ > 0
+        d *= 1. + (texture(gD, vec3(q / .7, 9.)).r - .5) * .4;
+      #endif
+      diffuseColor.rgb *= d; }`); if (Gfx.Q > 0) Gfx.thru(s); }; m.customProgramCacheKey = () => 'gfxplain' + Gfx.Q; return m;
+  },
   turf(bag, white) { const g = bag.geo(), n = bag.count; if (white) { const c = new THREE.Color(0xd3dce4), q = g.attributes.color; for (let i = 0; i < n; i++) q.setXYZ(i, c.r, c.g, c.b); } g.setAttribute('farm', new THREE.Float32BufferAttribute(new Float32Array(n), 1)); g.setAttribute('mixw', new THREE.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => i % 4 === (white ? 3 : 1) ? 1 : 0), 4)); const m = new THREE.Mesh(g, MAT.land); m.receiveShadow = true; return m; },
-  tick() { if (SET.quality !== Gfx.Q) { Gfx.Q = SET.quality; for (const k of ['win', 'part', 'field', 'land', 'shiny', 'plane', 'glass']) if (MAT[k]) MAT[k].needsUpdate = true; } Gfx.U.gLit.value = W.lights * 1.5; if (renderer) renderer.toneMappingExposure = 1.3; Gfx.U.gSunC.value.copy(sun.color).multiplyScalar(sun.intensity * .4 * Math.max(0, Math.min(1, skyU.sun.value.y * 8))); }
+  tick() { const q = Post.eco > 1 ? 0 : SET.quality; /* a slow device gets the simplest surfaces too */ if (q !== Gfx.Q) { Gfx.Q = q; for (const k of ['win', 'part', 'field', 'land', 'shiny', 'plane', 'glass', 'room', 'car', 'cab', 'flat']) if (MAT[k]) MAT[k].needsUpdate = true; for (const m of Gfx.L || []) m.needsUpdate = true; sun.shadow.radius = Gfx.Q; } Gfx.U.gLit.value = W.lights * 1.5; if (renderer) renderer.toneMappingExposure = 1.3; Gfx.U.gSunC.value.copy(sun.color).multiplyScalar(sun.intensity * .4 * Math.max(0, Math.min(1, skyU.sun.value.y * 8))); }
 };
+/* soft shadows: sharp where a thing touches the ground, softer the further away it is. radius = quality; 0 keeps the plain ones */
+{ const C = THREE.ShaderChunk, k = '#elif defined( SHADOWMAP_TYPE_PCF_SOFT )', a = C.shadowmap_pars_fragment.indexOf(k) + k.length; if (a > k.length) C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.slice(0, a) + `
+    if (shadowRadius > .5) { vec2 ts = 1. / shadowMapSize; float an = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), r = 1.7, cs = cos(an), sn = sin(an); mat2 ro = mat2(cs, sn, -sn, cs), st = mat2(-.7374, .6755, -.6755, -.7374); vec2 v = ro[0]; int n = 8;
+      if (shadowRadius > 1.5) { n = 14; float b = 0., c = 0.; for (int i = 0; i < 6; i++) { float z = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + v * sqrt((float(i) + .5) / 6.) * 7. * ts)); if (z < shadowCoord.z) { b += z; c += 1.; } v = st * v; } r = c > 0. ? clamp((shadowCoord.z - b / c) * 230., 1.2, 7.) : 1.2; }
+      shadow = 0.; for (int i = 0; i < n; i++) { shadow += texture2DCompare(shadowMap, shadowCoord.xy + v * sqrt((float(i) + .5) / float(n)) * r * ts, shadowCoord.z); v = st * v; } shadow /= float(n);
+    } else {` + C.shadowmap_pars_fragment.slice(a).replace(/(#elif defined\( SHADOWMAP_TYPE_VSM \))/, '}\n$1'); }

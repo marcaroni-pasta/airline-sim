@@ -2,7 +2,7 @@
 /* What the pilot sees from the seat. The lining follows the same curves as the outside skin, so every plane has one closed
    interior: nose bulkhead, dashboard, side walls, ceiling, floor, an open door to the cabin and a rear bulkhead.
    The only openings are the real windows, and they have glass. All numbers are real metres, scaled with the plane. */
-const CAB = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), PANE = new THREE.MeshBasicMaterial({ color: 0xa9c9da, transparent: true, opacity: .07, side: THREE.DoubleSide, depthWrite: false });
+const CAB = MAT.cab = Gfx.inside(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })), PANE = new THREE.MeshBasicMaterial({ color: 0xa9c9da, transparent: true, opacity: .07, side: THREE.DoubleSide, depthWrite: false });
 const OLDPANEL = new Set([0, 1, 2, 3, 4, 5, 6, 8, 9, 18, 25, 29, 34, 35]);                 // planes with round dials; the rest have screens
 let dash = { t: 0 };
 function buildCockpit(sh) {
