@@ -171,13 +171,15 @@ function streamNow(a) { if (!live.has(a.i)) buildAirport(a); }
 const lamp = new THREE.SpotLight(0xfff4d6, 0, 260, .5, .6, 1.2);
 
 /* ---------- boot ---------- */
-function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio, [1, 1.5, 2][SET.quality]) * PERF.K[PERF.k])); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.shadowMap.enabled = SET.quality > 0; sun.castShadow = SET.quality > 0; UI.layout(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.max(.75, Math.min(devicePixelRatio, [LITE ? PERF.b : 1, 1.5, 2][SET.quality]) * PERF.K[PERF.k])); renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.shadowMap.enabled = SET.quality > 0; sun.castShadow = SET.quality > 0; UI.layout(); }
 /* tablets and phones: when frames run late, draw fewer pixels and refresh shadows every other frame. If that does not help, the device is limiting the rate itself, so go back. */
 const PERF = {
-  K: [1, .85, .7, .58], k: 0, n: 0, t: 0, bad: 0, was: 0, done: false, odd: 0,
+  b: 1, up: 0, K: [1, .85, .7, .58], k: 0, n: 0, t: 0, bad: 0, was: 0, done: false, odd: 0,
   frame(ms) {
     renderer.shadowMap.autoUpdate = PERF.k < 1 || !(PERF.odd ^= 1); if (!UI.touch || PERF.done || document.hidden || G.mode === 'menu' || G.paused) { PERF.n = PERF.t = 0; return; } if (ms > 250) return;
     PERF.t += ms; if (++PERF.n < 90) return; const avg = PERF.t / PERF.n; PERF.n = PERF.t = 0;
+    // Low on a phone starts with few pixels, and gets sharper once every picture is clearly in time
+    if (SET.quality === 0 && !PERF.k && !PERF.no) { if (avg < 19 && PERF.b < 1.5) { if (++PERF.up > 3) { PERF.up = 0; PERF.b = PERF.b < 1.2 ? 1.25 : 1.5; resize(); return; } } else if (avg > 22 && PERF.b > 1) { PERF.b = 1; PERF.no = 1; resize(); return; } else PERF.up = 0; }
     if (PERF.was) { if (avg > PERF.was * .93) { PERF.k--; PERF.done = true; PERF.was = 0; resize(); return; } PERF.was = 0; }
     PERF.bad = avg > 23 ? PERF.bad + 1 : 0; if (PERF.bad >= 2 && PERF.k < PERF.K.length - 1) { PERF.bad = 0; PERF.was = avg; PERF.k++; resize(); }
   },
@@ -186,13 +188,13 @@ const PERF = {
 const tick = () => new Promise(r => setTimeout(r, 15));
 async function boot() {
   const cv = document.getElementById('view'); try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch { document.getElementById('loadmsg').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser and reload.'; return; }
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; try { await Promise.race([Promise.all(['800 20px "Saira Condensed"', '700 20px B612', '400 20px B612'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1800))]); } catch { }
+  renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.type = THREE.PCFSoftShadowMap; try { await Promise.race([Promise.all(['800 20px "Saira Condensed"', '700 20px B612', '400 20px B612'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1800))]); } catch { }
   const st = async (t, k) => { UI.load(t, k); await tick(); }; await st('Raising nine islands', .15); buildTerrain(); await st('Filling the sea', .45); buildSea(); buildSky(); FX.init(); BIRDS.init(); await st('Building Whale International', .65); buildAirport(AIRPORTS[0]); G.focus.set(AIRPORTS[0].x, 10, AIRPORTS[0].z); await st('Fuelling the Rusty Sparrow', .9);
   UI.init(); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));
   // an iPad can take the graphics memory back while the game is in the background: save, and reload if it is not returned
-  let lost = 0; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G.mode !== 'menu') { Game.save(); if (!UI.scr && !G.crash) UI.show('pause'); } const wait = () => { if (document.hidden) { lost = setTimeout(wait, 2000); return; } let n = 0; try { n = +sessionStorage.getItem('gl') || 0; sessionStorage.setItem('gl', Date.now()); } catch { } if (Date.now() - n > 60000) location.reload(); else UI.toast('The graphics stopped. Close and reopen the game.', 'bad'); }; clearTimeout(lost); lost = setTimeout(wait, 5000); }); cv.addEventListener('webglcontextrestored', () => { clearTimeout(lost); resize(); });
+  let lost = 0; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); Guard.hold = 1; Guard.note(Guard.K, { on: 1 }); if (G.mode !== 'menu') { Game.save(); if (!UI.scr && !G.crash) UI.show('pause'); } const wait = () => { if (document.hidden) { lost = setTimeout(wait, 2000); return; } let n = 0; try { n = +sessionStorage.getItem('gl') || 0; sessionStorage.setItem('gl', Date.now()); } catch { } if (Date.now() - n > 60000) location.reload(); else UI.toast('The graphics stopped. Close and reopen the game.', 'bad'); }; clearTimeout(lost); lost = setTimeout(wait, 5000); }); cv.addEventListener('webglcontextrestored', () => location.reload());
   const H = await HOT; Vault.merge(await VAULT); Flight.hot(H); const last = Store.all().map((s, i) => [s, i]).filter(x => x[0]).sort((a, b) => b[0].last - a[0].last)[0]; if (last) Game.open(last[1]); else { S = Game.newSave('Your airline', '#0e6ba8', '#f2c200'); slot = -1; Game.rebrand(); Game.spawnShip(); UI.show('slots'); } UI.load(null); Flight.after(H);
-  let bad = 0, t0 = performance.now(); const loop = t => { requestAnimationFrame(loop); if (window.HALT) return; const ms = t - t0, dt = Math.min(.05, ms / 1000); t0 = t; PERF.frame(ms);
+  if (Guard.was) UI.toast('The game was closed by your device. Graphics are on Low now, so it runs safely'); let bad = 0, t0 = performance.now(); const loop = t => { requestAnimationFrame(loop); if (window.HALT) return; const ms = t - t0, dt = Math.min(.05, ms / 1000); t0 = t; PERF.frame(ms);
     try { Game.frame(Math.max(dt, 0)); bad = 0; } catch (e) { // one broken step must not stop the game; many in a row mean it cannot go on
       if (!bad++) { console.error(e); try { localStorage.setItem('airline-err', `${VERSION}, ${G.mode}: ${e.message} ${(e.stack || '').split('\n').slice(0, 3).join(' ').replace(/https?:\S*\//g, '')}`.slice(0, 400)); } catch { } } if (bad === 90) { try { Game.save(); } catch { } UI.stuck(); }
     } Game.draw(); }; requestAnimationFrame(loop); setInterval(() => { if (G.mode !== 'menu') Game.auto(); }, 5000); for (const e of ['pagehide', 'blur', 'freeze']) (e === 'freeze' ? document : window).addEventListener(e, () => { if (G.mode !== 'menu') Game.auto(); });
