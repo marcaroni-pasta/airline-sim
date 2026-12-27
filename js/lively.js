@@ -4,7 +4,7 @@ const BEND = { big: .034, cargo: .026, reg: .02, biz: .02, mil: .007, prop: .007
 const Lively = {
   m: null, F: null,
   /* a copy of a shared material whose far ends move up and down: height grows with the square of the distance from the body */
-  mat(src, F) { const m = src.clone(); m.onBeforeCompile = o => { src.onBeforeCompile(o); o.uniforms.uB = F.uB; o.uniforms.uR = F.uR; o.vertexShader = 'uniform vec2 uB;uniform vec2 uR;\n' + o.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat bx=max(0.,abs(position.x)-uR.x)/uR.y;transformed.y+=(position.x<0.?uB.x:uB.y)*bx*bx;'); }; m.customProgramCacheKey = () => 'bend' + src.customProgramCacheKey(); return m; },
+  mat(src, F) { const m = src.clone(); m.onBeforeCompile = o => { o.uniforms.uB = F.uB; o.uniforms.uR = F.uR; o.vertexShader = 'uniform vec2 uB;uniform vec2 uR;\n' + o.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat bx=max(0.,abs(position.x)-uR.x)/uR.y;transformed.y+=(position.x<0.?uB.x:uB.y)*bx*bx;'); }; m.customProgramCacheKey = () => 'bend'; return m; },
   fit(s) {
     const m = s.model, u = m.userData, p = s.p, F = Lively.F; if (F) F.mats.forEach(q => q.dispose()); Lively.m = m; if (p.heli || !u.gear) return Lively.F = null; const R = p.rad || 1, H = Math.max(1, p.span / 2 - R), N = Lively.F = { uB: { value: new THREE.Vector2() }, uR: { value: new THREE.Vector2(R, H) }, amp: p.span * (BEND[p.i] || BEND[p.type] || .01), y: 0, v: 0, mats: [], R, H, move: [] };
     const A = Lively.mat(MAT.plane, N), B = Lively.mat(MAT.flat, N); N.mats.push(A, B); for (const o of m.children) if (o.isMesh && o.material === MAT.plane) o.material = A; else if (o === u.revs) o.material = B;
