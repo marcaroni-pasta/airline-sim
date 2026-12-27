@@ -17,7 +17,16 @@ const Game = {
   ready(i) { const p = PLANES[i]; return i === 0 || !!p.open || !!FROM[i]?.some(Path.done); },
   full: o => o && o.s.every(x => x >= MAX_STAR),
   pay(n) { if (G.sandbox) return; S.cash = Math.max(0, Math.round(S.cash + n)); UI.cash(); },
-  open(i) { slot = i; S = Store.all()[i]; Learn.migrate(S); if (AIRPORTS[S.ap].water && !PLANES[S.act].sea) S.ap = 2; W.t = S.t ?? 9; Game.leaveSandbox(); Game.rebrand(); Game.menu(); },
+  open(i) {
+    const enter = () => { Learn.migrate(S); if (AIRPORTS[S.ap].water && !PLANES[S.act].sea) S.ap = 2; W.t = S.t ?? 9; Game.leaveSandbox(); Game.rebrand(); Game.menu(); }; slot = i; S = Store.all()[i];
+    try { if (!Game.sound(S)) throw new Error('damaged save'); return enter(); } catch (e) { console.warn(e); }
+    /* a damaged save must not lock the game: keep a copy, mend what can be mended, and only then give up on it */
+    const raw = S; try { Store.keep(raw); } catch { } try { localStorage.setItem(KEY + '-bad', JSON.stringify(raw)); } catch { }
+    try { S = Object.assign(UI.clean(raw), { last: raw.last || 0, secs: +raw.secs || 0 }); if (raw.id) S.id = raw.id; Store.all()[i] = S; enter(); UI.toast('This save was damaged. It has been repaired', 'good'); }
+    catch (e) { console.warn(e); Store.all()[i] = null; slot = -1; S = Game.newSave('Your airline', '#0e6ba8', '#f2c200'); Game.rebrand(); Game.menu(); UI.show('slots'); UI.toast('This save could not be read. Look in Older saves', 'bad'); }
+  },
+  /* does this save hold together? */
+  sound: s => !!s && typeof s.name === 'string' && Number.isFinite(s.cash) && !!s.own?.[s.act]?.s && Object.keys(s.own).every(i => !s.own[i] || PLANES[i]) && !!AIRPORTS[s.ap] && Array.isArray(s.done) && Array.isArray(s.lic) && !!s.stamps && (!s.biz || Number.isFinite(s.biz.rep) && Number.isFinite(s.biz.loan)),
   rebrand() { if (pilot) disposeTree(pilot); pilot = buildPerson({ pilot: true }); scene.add(pilot); for (const A of live.values()) { A.jet.paint(); A.sign.material.map.dispose(); A.sign.material.map = brandTex(); A.sign.material.needsUpdate = true; } },
   menu() { Drive.leave(true); Thrill.reset(); if (G.bail) Sky.settle(); G.player.sky = 0; Missions.clear(); G.mode = 'menu'; G.crash = null; UI.crash(false); Game.spawnShip(); UI.show('main'); },
   spawnShip(i = S.act, ap = S.ap) {
@@ -40,7 +49,7 @@ const Game = {
   buy(i) { const p = PLANES[i], c = Game.price(i); if (S.own[i] || S.cash < c || !Game.ready(i) || !Learn.ok(i)) return false; if (Hub.full()) { UI.toast('No parking space left. Build or extend a hub first', 'bad'); return false; } Game.pay(-c); Biz.log(`Bought ${p.n}`, -c); if (S.blue) S.blue = 0; S.own[i] = Game.newOwn(p); S.own[i].fuel = 1; SFX.stamp(); Game.activate(i); return true; },
   price: i => Math.round(PLANES[i].price * Math.min(S.blue ? .75 : 1, G.sandbox ? 1 : 1 - PERKS[Biz.lvl()][2])),
   sellPrice(i) { const p = PLANES[i]; return Math.round(p.price * .75); },
-  sell(i) { if (i === 0 || i === S.act) return; Crew.free(i); Game.pay(Game.sellPrice(i)); S.own[i] = undefined; delete S.own[i]; (S.sold ||= {})[i] = 1; SFX.coin(); Game.save(); },
+  sell(i) { if (i === 0 || i === S.act) return; Crew.free(i); Game.pay(Game.sellPrice(i)); if (Game.full(S.own[i])) (S.sold ||= {})[i] = 1; delete S.own[i]; SFX.coin(); Game.save(); },
   activate(i) { if (AIRPORTS[S.ap].water && !PLANES[i].sea) { UI.toast('Only seaplanes can use Lagoon Seabase', 'bad'); return false; } if ((G.mode === 'menu' || UI.hmode === 'menu') && Flight.waits(S)) { Game.save(); UI.toast('A flight is waiting. Press Continue and finish it, or tow the plane home', 'bad'); return false; } if (Missions.cur) Missions.abort(); const B = G.ship?.bills; if (B?.length && !G.sandbox) { Game.pay(-B.reduce((a, b) => a + b.cost, 0)); G.ship.bills = []; } Crew.free(i); S.act = i; Game.spawnShip(); Game.save(); return true; },
   upgrade(i, k, v) { const o = S.own[i], p = PLANES[i]; if (!o || o.s[k] >= MAX_STAR) return; if (v) { if (!S.vouch) return; S.vouch--; } else { const c = upCost(p, o.s[k]); if (S.cash < c) return; Game.pay(-c); Biz.log('Upgrade', -c); } o.s[k]++; SFX.stamp(); if (i === S.act && G.ship.onGround) { const old = G.ship; const n = new Ship(p, o); Object.assign(old, { acc: n.acc, vmax: n.vmax, vs: n.vs, agile: n.agile, cap: n.cap, burn: n.burn, brk: n.brk, fuel: n.fuel, k: n.k }); } Game.save(); Game.checkSandbox(); },
   /* ---- interactions ---- */
@@ -89,7 +98,7 @@ const Game = {
   draw() {
     Riders.tick(); Aboard.tick(); const on = cockpit && cockpit.visible; if (!on) { camera.layers.enable(1); renderer.render(scene, camera); return; }
     const bg = scene.background, au = renderer.shadowMap.autoUpdate, n = camera.near; camera.layers.set(0); renderer.render(scene, camera);
-    scene.traverse(o => { if (o.isLight && !(o.layers.mask & 2)) o.layers.enable(1); }); scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1); camera.near = .035; camera.updateProjectionMatrix(); renderer.render(scene, camera);
+    if (!((Game.lit = (Game.lit || 0) + 1) % 30) || Game.litS !== G.ship) { Game.litS = G.ship; scene.traverse(o => { if (o.isLight && !(o.layers.mask & 2)) o.layers.enable(1); }); } scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1); camera.near = .035; camera.updateProjectionMatrix(); renderer.render(scene, camera);
     camera.near = n; camera.updateProjectionMatrix(); camera.layers.set(0); camera.layers.enable(1); scene.background = bg; renderer.autoClear = true; renderer.shadowMap.autoUpdate = au;
   },
   /* a wide, short screen (a phone on its side) would see over 120 degrees across, like a fisheye, and everything far away would look tiny. So the view across is limited */
@@ -182,10 +191,10 @@ async function boot() {
   UI.init(); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));
   // an iPad can take the graphics memory back while the game is in the background: save, and reload if it is not returned
   let lost = 0; cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (G.mode !== 'menu') { Game.save(); if (!UI.scr && !G.crash) UI.show('pause'); } const wait = () => { if (document.hidden) { lost = setTimeout(wait, 2000); return; } let n = 0; try { n = +sessionStorage.getItem('gl') || 0; sessionStorage.setItem('gl', Date.now()); } catch { } if (Date.now() - n > 60000) location.reload(); else UI.toast('The graphics stopped. Close and reopen the game.', 'bad'); }; clearTimeout(lost); lost = setTimeout(wait, 5000); }); cv.addEventListener('webglcontextrestored', () => { clearTimeout(lost); resize(); });
-  const H = await HOT; Flight.hot(H); const last = Store.all().map((s, i) => [s, i]).filter(x => x[0]).sort((a, b) => b[0].last - a[0].last)[0]; if (last) Game.open(last[1]); else { S = Game.newSave('Your airline', '#0e6ba8', '#f2c200'); slot = -1; Game.rebrand(); Game.spawnShip(); UI.show('slots'); } UI.load(null); Flight.after(H);
+  const H = await HOT; Vault.merge(await VAULT); Flight.hot(H); const last = Store.all().map((s, i) => [s, i]).filter(x => x[0]).sort((a, b) => b[0].last - a[0].last)[0]; if (last) Game.open(last[1]); else { S = Game.newSave('Your airline', '#0e6ba8', '#f2c200'); slot = -1; Game.rebrand(); Game.spawnShip(); UI.show('slots'); } UI.load(null); Flight.after(H);
   let bad = 0, t0 = performance.now(); const loop = t => { requestAnimationFrame(loop); if (window.HALT) return; const ms = t - t0, dt = Math.min(.05, ms / 1000); t0 = t; PERF.frame(ms);
     try { Game.frame(Math.max(dt, 0)); bad = 0; } catch (e) { // one broken step must not stop the game; many in a row mean it cannot go on
       if (!bad++) { console.error(e); try { localStorage.setItem('airline-err', `${VERSION}, ${G.mode}: ${e.message} ${(e.stack || '').split('\n').slice(0, 3).join(' ').replace(/https?:\S*\//g, '')}`.slice(0, 400)); } catch { } } if (bad === 90) { try { Game.save(); } catch { } UI.stuck(); }
-    } Game.draw(); }; requestAnimationFrame(loop); setInterval(() => { if (G.mode !== 'menu') Game.auto(); }, 15000); addEventListener('pagehide', () => Game.auto());
+    } Game.draw(); }; requestAnimationFrame(loop); setInterval(() => { if (G.mode !== 'menu') Game.auto(); }, 5000); for (const e of ['pagehide', 'blur', 'freeze']) (e === 'freeze' ? document : window).addEventListener(e, () => { if (G.mode !== 'menu') Game.auto(); });
 }
 addEventListener('DOMContentLoaded', boot);

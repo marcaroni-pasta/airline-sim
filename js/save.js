@@ -3,6 +3,26 @@
    Flight takes a picture of the flight and the job in progress, so that a save works anywhere, also in the air.
    Codes carry a whole airline as text. A code holds the moment it was copied, so the game always shows what is inside before it loads one. */
 const HOT = new Promise(r => { const h = window.claude?.hot; setTimeout(() => r({}), 1500); if (h?.ready) { try { h.ready(d => r(d || {})); } catch { r({}); } } else r(h?.data || {}); }); // what the page before an update handed over
+/* A second copy of the saves in the browser's database. localStorage may reach the disk only seconds later, and is lost when the app is closed before that.
+   The database says when a copy is really on the disk, so the Save button can say when it is safe to close. The newer of the two copies wins at the start. */
+const Vault = {
+  db: null, busy: 0, next: 0, wait: [], NAME: KEY + '-vault',
+  open: () => Vault.o ||= new Promise((ok, no) => { const r = indexedDB.open(Vault.NAME, 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => { Vault.db = r.result; Vault.db.onversionchange = () => { Vault.db.close(); Vault.db = null; }; ok(Vault.db); }; r.onerror = r.onblocked = () => no(r.error); }),
+  async read() { try { const db = await Vault.open(); return await new Promise(ok => { const q = db.transaction('s').objectStore('s').get('all'); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }); } catch { return null; } },
+  /* one writing at a time, and always the latest state. Gives true when it is on the disk */
+  put() { return new Promise(ok => { Vault.wait.push(ok); if (Vault.busy) { Vault.next = 1; return; } Vault.write(); }); },
+  write() {
+    const W1 = Vault.wait; Vault.wait = []; Vault.busy = 1; Vault.next = 0; const end = r => { Vault.busy = 0; W1.forEach(f => f(r)); if (Vault.next) Vault.write(); }; if (!Vault.db || !Vault.ready) return end(false);
+    try { let t; try { t = Vault.db.transaction('s', 'readwrite', { durability: 'strict' }); } catch { t = Vault.db.transaction('s', 'readwrite'); } t.objectStore('s').put(JSON.stringify({ all: Store.mem, del: Store.dels(), old: Store.old() }), 'all'); t.oncomplete = () => end(true); t.onabort = t.onerror = () => end(false); } catch { end(false); }
+  },
+  /* at the start: take over what is newer there */
+  merge(t, late) {
+    let V; try { V = JSON.parse(t); } catch { return; } if (!V || !Array.isArray(V.all)) return; if (late) { /* the game has started without it: a newer save goes where Store.newer finds it, and the player is asked */ const L = Store.read(), D = Store.dels(); let n = 0; for (let i = 0; i < SLOTS; i++) { L[i] ||= null; const s = V.all[i]; if (s?.name && (s.last || 0) > Math.max(D[i] || 0, V.del?.[i] || 0, L[i]?.last || 0)) { L[i] = s; n++; } } if (n) try { localStorage.setItem(KEY, JSON.stringify(L)); } catch { } return; } const A = Store.all(), D = Store.dels(); let n = 0;
+    for (let i = 0; i < SLOTS; i++) { const s = V.all[i], gone = Math.max(D[i] || 0, V.del?.[i] || 0); if (A[i] && (A[i].last || 0) <= (V.del?.[i] || 0)) { A[i] = null; n++; } if (s?.name && (s.last || 0) > Math.max(gone, A[i]?.last || 0)) { A[i] = s; n++; } }
+    try { if (V.old?.length && !Store.old().length) localStorage.setItem(KEY + '-old', JSON.stringify(V.old)); if (n) localStorage.setItem(KEY, JSON.stringify(A)); } catch { } if (n) for (let i = 0; i < SLOTS; i++) Store.seen[i] = A[i]?.last || 0;
+  }
+};
+const VAULT = Promise.race([Vault.read().then(t => { Vault.ready = 1; if (Vault.late) Vault.merge(t, 1); return t; }), new Promise(r => setTimeout(() => { if (!Vault.ready) Vault.late = 1; r(null); }, 2500))]);
 const Store = {
   mem: null, ok: true, seen: {}, bk: null,
   raw(k) { try { return localStorage.getItem(k); } catch { Store.ok = false; return null; } },
@@ -13,8 +33,8 @@ const Store = {
   sync(keep = -1) { const A = Store.all(), L = Store.read(), D = Store.dels(); for (let i = 0; i < SLOTS; i++) { if (i === keep) continue; const o = L[i], m = A[i]; if (o && (o.last || 0) > (m?.last || 0)) A[i] = o; else if (!o && m && (D[i] || 0) > (m.last || 0)) A[i] = null; Store.seen[i] = A[i]?.last || 0; } return A; },
   /* a newer save of this slot that did not come from here */
   newer(i) { const o = Store.read()[i]; return o && (o.last || 0) > (Store.seen[i] || 0) ? o : null; },
-  put() { const A = Store.sync(slot); try { const t = JSON.stringify(A); try { localStorage.setItem(KEY, t); } catch { localStorage.removeItem(KEY + '-old'); localStorage.setItem(KEY, t); } Store.ok = localStorage.getItem(KEY) === t; } catch { Store.ok = false; } if (slot >= 0) Store.seen[slot] = A[slot]?.last || 0; return Store.ok; },
-  del(i) { const A = Store.all(); Store.keep(A[i]); A[i] = null; const D = Store.dels(); D[i] = Date.now(); try { localStorage.setItem(KEY + '-del', JSON.stringify(D)); const L = Store.read(); L[i] = null; localStorage.setItem(KEY, JSON.stringify(L)); } catch { Store.ok = false; } Store.seen[i] = 0; },
+  put() { const A = Store.sync(slot); try { const t = JSON.stringify(A); try { localStorage.setItem(KEY, t); } catch { localStorage.removeItem(KEY + '-old'); localStorage.setItem(KEY, t); } Store.ok = localStorage.getItem(KEY) === t; } catch { Store.ok = false; } if (slot >= 0) Store.seen[slot] = A[slot]?.last || 0; Vault.last = Vault.put(); return Store.ok; },
+  del(i) { const A = Store.all(); Store.keep(A[i]); A[i] = null; const D = Store.dels(); D[i] = Date.now(); try { localStorage.setItem(KEY + '-del', JSON.stringify(D)); const L = Store.read(); L[i] = null; localStorage.setItem(KEY, JSON.stringify(L)); } catch { Store.ok = false; } Store.seen[i] = 0; Vault.last = Vault.put(); },
   /* older saves: up to eight, at most three of one airline */
   old() { try { const L = JSON.parse(Store.raw(KEY + '-old')); return Array.isArray(L) ? L.filter(s => s && s.name) : []; } catch { return []; } },
   same: (a, b) => !!a && !!b && (a.id && b.id ? a.id === b.id : a.name === b.name && a.c1 === b.c1),
@@ -42,7 +62,7 @@ const Flight = {
   waits: s => { const F = s?.fly; return F && F.act === s.act && s.own[F.act] && (F.air || F.M) ? F : null; },
   title(F) { const m = F.M; return [F.air ? 'In the air' : m ? 'Job in progress' : '', m ? mName(m.m) : ''].filter(Boolean).join(': '); },
   back(F) {
-    const s = G.ship, V = a => V3(a[0], a[1], a[2]); if (!s || F.act !== S.act || s.p.i !== F.act) return false; S.ap = F.ap; const p = V(F.p), near = nearestAirport(p.x, p.z); streamNow(near.a); streamAirports(p.x, p.z, true);
+    const s = G.ship, V = a => V3(a[0], a[1], a[2]); if (!s || F.act !== S.act || s.p.i !== F.act || !AIRPORTS[F.ap] || ![...F.p, ...F.q, ...F.vel].every(Number.isFinite)) return false; S.ap = F.ap; const p = V(F.p), near = nearestAirport(p.x, p.z); streamNow(near.a); streamAirports(p.x, p.z, true);
     s.place(p.x, p.y, p.z, 0); s.q.set(...F.q).normalize(); s.axes(); s.vel.copy(V(F.vel)); for (const k of Flight.K) if (F[k] !== undefined && F[k] !== null) s[k] = F[k]; s.fuel = Math.min(s.cap, s.fuel); s.air = s.onGround ? 0 : 8; s.touched = F.touched; s.bills = F.bills || []; Object.assign(s.fx, F.fx); s.legs.h = s.heading; s.gn = groundAt(p.x, p.z);
     const own = S.own[S.act], ref = (i, f) => own.flt?.[i] || f; s.fl = F.fl.filter(e => FK[e.k]).map(e => ({ f: ref(e.f, { k: e.k, at: e.at, n: e.n }), d: FK[e.k], t: e.t, kill: e.kill, side: e.side, pow: e.pow }));
     if (F.cut) { s.cutW = F.cut; for (const [k, sd] of [['L', -1], ['R', 1]]) if (F.cut[k]) disposeTree(Wreck.cut(s.model, s.p, F.cut[k] === 2 ? 'half' : 'tip', sd)); for (const k of ['fin', 'stab']) if (F.cut[k]) disposeTree(Wreck.cut(s.model, s.p, k, s.fl.find(e => e.d.k === k)?.side || 1)); Wreck.apply(s); }
@@ -60,7 +80,7 @@ const Flight = {
   /* back in this tab: did another one save in the meantime? */
   look() { if (!S || slot < 0 || G.sandbox) return; const n = Store.newer(slot); if (!n) return; if (G.mode !== 'menu') return Game.clash(n); Store.all()[slot] = n; Store.seen[slot] = n.last; if (UI.scr === 'main') Game.open(slot); else S = n; },
   /* after Play: carry on where the save was made */
-  go() { const F = S.fly; if (!F) return false; S.fly = null; let ok = false; try { ok = Flight.back(F); } catch (e) { console.error(e); } if (!ok) { Missions.clear(); Game.spawnShip(); Game.toFoot(); return false; } S.fly = F; if (F.air || F.M) UI.toast(F.air ? 'You are back in your flight' : 'You are back in your job', 'good'); return true; }
+  go() { const F = S.fly; if (!F) return false; const ap = S.ap; S.fly = null; let ok = false; try { ok = Flight.back(F); } catch (e) { console.error(e); } if (!ok) { S.ap = ap; Auto.on = false; Missions.clear(); Game.spawnShip(); Game.toFoot(); return false; } S.fly = F; if (F.air || F.M) UI.toast(F.air ? 'You are back in your flight' : 'You are back in your job', 'good'); return true; }
 };
 
 /* text codes */
@@ -78,14 +98,16 @@ Object.assign(Game, {
   save(o = {}) {
     if (!S || slot < 0 || G.sandbox) return false; if (G.mode === 'menu' && o.auto) return true; if (UI.scr === 'clash') return false;
     const n = Store.newer(slot); if (n) { if (o.auto && document.hidden) return false; Game.clash(n); return false; }
-    if (G.mode !== 'menu') S.fly = Flight.snap(); S.id ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 8); S.t = W.t; S.last = Math.max(Date.now(), (S.last || 0) + 1); Store.all()[slot] = S; const ok = Store.put();
+    if (!Number.isFinite(S.cash)) S.cash = Game.purse || 0; else Game.purse = S.cash; if (S.biz && !Number.isFinite(S.biz.rep)) S.biz.rep = 50; // never write a broken number
+    if (G.mode !== 'menu' && !UI.pv) S.fly = Flight.snap(); S.id ||= Date.now().toString(36) + Math.random().toString(36).slice(2, 8); S.t = W.t; S.last = Math.max(Date.now(), (S.last || 0) + 1); Store.all()[slot] = S; const ok = Store.put();
     if (!Game.kept || Date.now() - Game.kept > 9e5) { Game.kept = Date.now(); Store.keep(S); } return ok;
   },
   auto() { return Game.save({ auto: 1 }); },
   /* the Save button */
   saveNow() {
     if (G.drill || G.sandbox) return UI.toast(G.drill ? 'Practice flights are not saved. Your airline is safe' : 'The sandbox is not saved. Your airline is safe'); const ok = Game.save(); if (UI.scr === 'clash') return; SFX.coin(); if (!ok || RISK && !Game.told) { Game.told = 1; return UI.show('saved', { ok }); }
-    UI.toast(S.fly ? S.fly.air ? 'Saved, with your flight' : S.fly.M ? 'Saved, with your job' : 'Saved' : G.ride ? 'Saved. A ride as a passenger starts again from the airport' : 'Saved', 'good');
+    const t = S.fly ? S.fly.air ? 'Saved, with your flight' : S.fly.M ? 'Saved, with your job' : 'Saved' : G.ride ? 'Saved. A ride as a passenger starts again from the airport' : 'Saved'; if (RISK) return UI.toast(t, 'good');
+    try { navigator.storage?.persist?.(); } catch { } Promise.race([Vault.last, new Promise(r => setTimeout(() => r(false), 4000))]).then(safe => UI.toast(safe ? `${t}. Safe to close` : `${t}. Wait 15 seconds before you close the game`, 'good'));
   },
   /* two copies of the game are open, and the other one saved last */
   clash(n) { if (UI.scr !== 'clash') UI.show('clash', { n }); }
