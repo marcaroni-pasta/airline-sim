@@ -64,9 +64,13 @@ const Post = {
   },
   pass(m, to) { Post.q.material = Post.M[m]; renderer.setRenderTarget(to); renderer.render(Post.S, Post.cam); },
   /* the world, with everything on top. The cockpit is drawn afterwards, straight on the screen, so the instruments stay sharp */
+  /* if an effect fails, the game goes on without the effects */
   world() {
-    Mirror.draw(); if (!Post.on()) { Post.A && Post.drop(); renderer.render(scene, camera); return; }
-    if (!Post.M) Post.init(); const U = Post.U, s = renderer.getDrawingBufferSize(Post.s); Post.size(s.x, s.y); const hi = SET.quality > 1, au = renderer.shadowMap.autoUpdate, ac = renderer.autoClear;
+    const au = renderer.shadowMap.autoUpdate, ac = renderer.autoClear; try { Post.full(au); } catch (e) { Safe.fail('effects', e); Post.bad = 1; try { Post.drop(); } catch { } renderer.setRenderTarget(null); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; renderer.render(scene, camera); }
+  },
+  full(au) {
+    Safe.run('mirror', () => { try { Mirror.draw(); } catch (e) { sea.visible = true; Mirror.U.mirK.value = 0; renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = au; throw e; } }); if (!Post.on()) { Post.A && Post.drop(); renderer.render(scene, camera); return; }
+    if (!Post.M) Post.init(); const U = Post.U, s = renderer.getDrawingBufferSize(Post.s); Post.size(s.x, s.y); const hi = SET.quality > 1, ac = renderer.autoClear;
     renderer.setRenderTarget(Post.A); renderer.render(scene, camera); renderer.shadowMap.autoUpdate = false; U.tC.value = Post.A.texture; U.tD.value = Post.A.depthTexture; U.px.value.set(1 / s.x, 1 / s.y); U.nf.value.set(camera.near, camera.far);
     const P = Post.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); U.inv.value.copy(P).invert(); U.was.value.copy(Post.was); const e = camera.position, jump = !Post.last || Post.last.distanceTo(e) > 60; U.blur.value = SET.blur === false || jump || G.paused || UI.scr ? 0 : .5 * Math.min(1.5, (1 / 60) / Math.max(.004, Post.dt || .0167)); Post.was.copy(P); (Post.last ||= V3()).copy(e);
     U.own.value = cockpit?.visible ? 0 : G.mode === 'plane' && G.ship ? e.distanceTo(G.ship.pos) + G.ship.p.len * .7 : G.player ? e.distanceTo(G.player.pos) + 2.5 : 5; U.t.value = (U.t.value + 17.3) % 911; U.tan.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);

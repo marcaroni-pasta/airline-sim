@@ -101,11 +101,11 @@ const Gfx = {
     vec3 gSky(vec3 r, float city, float ro){ vec3 c = gEnvAt(vec3(r.x, max(r.y, .01), r.z), ro); float az = atan(r.z, r.x) * 7., k = floor(az), u = fract(az), hh = mix(gh(vec2(k, 7.)), gh(vec2(k + 1., 7.)), smoothstep(.8, 1., u)), so = .05 + ro * .3; hh = (.05 + .4 * hh * hh) * city; vec3 b = gBot * mix(.16, .3, gh(vec2(k, 3.))) * vec3(1., .95, .88); c = mix(b, c, smoothstep(hh - so, hh + so, r.y)); c = mix(c, gBot * .13, smoothstep(.0, -.06 - ro * .3, r.y)); return c + gSunC * pow(max(dot(r, gSun), 0.), mix(420., 18., sqrt(ro))) * mix(5., .5, sqrt(ro)) * step(hh, r.y); }
     vec3 gSky(vec3 r, float city){ return gSky(r, city, .04); }
     vec3 gBump(vec3 n, vec3 T, vec3 U, vec2 d, float k){ return normalize(n + (T * d.x + U * d.y) * k); }`,
-  VERT: s => { Object.assign(s.uniforms, Gfx.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal; vGw = (modelMatrix * vec4(position, 1.)).xyz;'); },
+  VERT: s => { Object.assign(s.uniforms, Gfx.U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;').replace('#include <uv_vertex>', 'mat4 gIm = modelMatrix;\n#ifdef USE_INSTANCING\ngIm = modelMatrix * instanceMatrix;\n#endif\n#include <uv_vertex>').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = position; vGn = normal; vGw = (gIm * vec4(position, 1.)).xyz;'); },
   /* walls with windows. Vertex data: uv in bays and floors, sty = front number + surface / 100 */
   wall(o = {}) {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
-      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 sty; attribute vec2 uv0; varying vec3 vSt; varying highp vec2 vUw; varying mat3 gM3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = sty; vUw = uv0; gM3 = mat3(modelMatrix);');
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 sty; attribute vec2 uv0; varying vec3 vSt; varying highp vec2 vUw; varying mat3 gM3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSt = sty; vUw = uv0; gM3 = mat3(gIm);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying vec3 vSt; varying highp vec2 vUw; varying mat3 gM3; float gGl, gRf; vec3 gEm, gRoom, gWarm;`)
         .replace('#include <color_fragment>', `float ly = floor(vSt.x + .5), nc = ly == 8. || ly == 9. || ly > 11.5 ? 2. : 4.; vec3 tu = vec3(vUw / nc, ly); vec4 fr = texture(gF, tu), fb = texture(gB, tu); gGl = fr.a;
           vec3 an = abs(vGn); highp vec2 mp = vec2(an.x > an.z ? vGp.z : vGp.x, vGp.y); vec4 dt = vec4(.5, .5, .5, .5); if (vSt.y < 13.5) dt = texture(gD, vec3(mp / vSt.z, vSt.y)); float wl = 1. - smoothstep(.2, .6, gGl);
@@ -134,7 +134,7 @@ const Gfx = {
   /* flat ground, or any solid part: one surface for each vertex (lay), laid on from above or from the side, tinted by the vertex colour */
   ground(o = {}) {
     const m = new THREE.MeshLambertMaterial(Object.assign({ vertexColors: true }, o.mat)); m.onBeforeCompile = s => {
-      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.fix === undefined ? 'attribute float lay;' : ''} varying float vLy; varying mat3 vMm;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvLy = ${o.fix === undefined ? 'lay' : o.fix.toFixed(1)}; vMm = mat3(modelMatrix);`);
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${o.fix === undefined ? 'attribute float lay;' : ''} varying float vLy; varying mat3 vMm;`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvLy = ${o.fix === undefined ? 'lay' : o.fix.toFixed(1)}; vMm = mat3(gIm);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${Gfx.GL}\nvarying float vLy; varying mat3 vMm; float gRf; vec3 gEm, gRef; const float gMt[14] = float[14](${Gfx.M.map(v => v.toFixed(1)).join(',')});`)
         .replace('#include <color_fragment>', `#include <color_fragment>
           int gi = int(vLy + .5); vec3 gn = normalize(vGn), an = abs(gn); highp vec2 q = an.y > .6 ? vGp.xz : an.x > an.z ? vec2(vGp.z, vGp.y) : vec2(vGp.x, vGp.y); float me = gMt[gi]; vec4 d1 = texture(gD, vec3(q / me, float(gi))), d2 = texture(gD, vec3(q.yx / (me * 5.3) + .37, float(gi)));
@@ -182,7 +182,7 @@ const Gfx = {
   /* car paint and other shiny things: the sky mirrored in the lacquer, much more in dark glass */
   shiny() {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => {
-      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('vGw = (modelMatrix * vec4(position, 1.)).xyz;', `mat4 gI = modelMatrix;
+      Gfx.VERT(s); s.vertexShader = s.vertexShader.replace('vGw = (gIm * vec4(position, 1.)).xyz;', `mat4 gI = modelMatrix;
         #ifdef USE_INSTANCING
         gI = modelMatrix * instanceMatrix;
         #endif
