@@ -13,8 +13,9 @@ Object.assign(CAR_KIND, (() => {
 })());
 const Drive = {
   lot: new Map(), ROW: ['pickup', 'car', 'sport', 'buggy', 'bus'],
-  make(k, x, y, z, yaw) {
-    const D = DRIVE[k], K = CAR_KIND[k], g = Dash.build(k, D.c === 1 ? brand()[0] : D.c), m = g.children[0]; scene.add(g);
+  /* own: the car you bought, in your colour and with a better engine */
+  make(k, x, y, z, yaw, own) {
+    const B = DRIVE[k], D = own ? { ...B, top: B.top * 1.18, acc: B.acc * 1.25, n: 'car you bought' } : B, K = CAR_KIND[k], g = Dash.build(k, own ? CAR_COL[own.c] : D.c === 1 ? brand()[0] : D.c), m = g.children[0]; scene.add(g);
     const v = { k, D, K, g, m, pos: V3(x, y, z), vx: 0, vz: 0, vy: 0, yaw, st: 0, pitch: 0, roll: 0, v: 0, air: 0, safe: [x, z, yaw], sT: 0, li: 0 }; Drive.pose(v); return v;
   },
   stock(A) { const a = A.a, L = (a.strip === 1 ? ['pickup', 'buggy'] : Drive.ROW).map((k, i) => { const w = toWorld(a, 296 - i * 8, .05, 212); return Drive.make(k, w.x, w.y, w.z, a.rot + Math.PI); }); Drive.lot.set(a.i, L); return L; },
@@ -30,7 +31,7 @@ const Drive = {
   honk() { SFX.horn(G.car?.k === 'bus' ? .7 : G.car?.k === 'sport' ? 1.2 : 1); },
   /* a car for somebody who is far from the row */
   call() {
-    if (G.mode !== 'foot' || G.player.sky || G.bail || G.car || G.carry) return UI.toast(G.car ? 'You already have one' : 'Get out and stand on firm ground first', 'bad'); const p = G.player.pos; for (let r = 5; r < 26; r += 3) for (let a = 0; a < 12; a++) { const x = p.x + Math.cos(a * .524) * r, z = p.z + Math.sin(a * .524) * r, g = groundAt(x, z); if (g.type === 'water' || g.type === 'runway' || Drive.solid(x, z, g.y, 2.2)) continue; const n = Roads.near(x, z, 14), y = Drive.floor(x, z, p.y + 1); if (Math.abs(y - p.y) > 7) continue; let e = Drive.extra; if (e && e !== G.car) { for (const L of Drive.lot.values()) { const i = L.indexOf(e); if (i >= 0) L.splice(i, 1); } Drive.scrap(e); } e = Drive.extra = Drive.make('pickup', x, y, z, n ? Math.atan2(-n[1][n[2]][4], -n[1][n[2]][5]) : G.player.yaw); const A = Drive.lot.get(g.a.i) || Drive.lot.set(g.a.i, []).get(g.a.i); A.push(e); SFX.horn(); UI.toast('Your car is here', 'good'); return; } UI.toast('No room for a car here', 'bad');
+    if (Shops.in || G.mode !== 'foot' || G.player.sky || G.bail || G.car || G.carry) return UI.toast(Shops.in ? 'Go outside first' : G.car ? 'You already have one' : 'Get out and stand on firm ground first', 'bad'); const p = G.player.pos; for (let r = 5; r < 26; r += 3) for (let a = 0; a < 12; a++) { const x = p.x + Math.cos(a * .524) * r, z = p.z + Math.sin(a * .524) * r, g = groundAt(x, z); if (g.type === 'water' || g.type === 'runway' || Drive.solid(x, z, g.y, 2.2)) continue; const n = Roads.near(x, z, 14), y = Drive.floor(x, z, p.y + 1); if (Math.abs(y - p.y) > 7) continue; let e = Drive.extra; if (e && e !== G.car) { for (const L of Drive.lot.values()) { const i = L.indexOf(e); if (i >= 0) L.splice(i, 1); } Drive.scrap(e); } const own = !G.drill && S.town?.c?.[S.town.d]; e = Drive.extra = Drive.make(own ? Town.CARS[own.k].k : 'pickup', x, y, z, n ? Math.atan2(-n[1][n[2]][4], -n[1][n[2]][5]) : G.player.yaw, own); const A = Drive.lot.get(g.a.i) || Drive.lot.set(g.a.i, []).get(g.a.i); A.push(e); SFX.horn(); UI.toast('Your car is here', 'good'); return; } UI.toast('No room for a car here', 'bad');
   },
   /* something a car cannot drive through */
   solid(x, z, y, pad) {

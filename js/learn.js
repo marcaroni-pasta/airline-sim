@@ -72,11 +72,20 @@ const LESSONS = [
     ['My airline', 'Hire pilots, build plane parking, pay for repairs, see your stars, and change your name and colours.'],
     ['Map', 'Every airport, and the licences for new islands. The Map button on the screen opens a small map while you keep flying.'],
     ['Learn to fly', 'Flight school has lessons with a teacher. The guidebook explains how everything works.'],
-    ['Explore', 'Get a car, drive for money, find cool places, see your badges and take photos.'],
+    ['Explore', 'Get a car, visit the shops, drive for money, find cool places, see your badges and take photos.'],
     ['More', 'If you are stuck, tap "I am stuck" twice and you go home. Landing challenges, emergencies, your last landing, the save code for another device and the main menu are here too. Settings is at the top right of the tablet.'],
     ['Real life', 'Airline pilots carry a tablet too. It is called an electronic flight bag, and it replaced a case with about 18 kilograms of paper maps and manuals.']] },
-  { k: 'land', g: 'For fun', n: 'Cities and land', d: 'What you can see from the air, and how pilots use it.', v: 90, secs: () => [
-    ['Big cities', 'The main airports have real city blocks with shops, flats, offices, parks and parked cars. Every region builds in its own way. Drive or walk in and look through the shop windows.'],
+  { k: 'city', g: 'For fun', n: 'City life', d: 'Cafes, clothes, games and your own car.', v: 91, secs: () => [
+    ['Going in', `Walk up to a shop door and ${hint('press E', 'tap the button')}. The sign over the window says what it is. To leave, go back to the door.`],
+    ['Finding a shop', `Open the tablet, then Explore, and tap City life. Show me puts a marker on the nearest one, and the taxi takes you there for ${fmt(Home.FARE)}.`],
+    ['Eat and drink', 'Cafes, bakeries, noodle bars and pizza places have a table for you. Every city has one local dish that you can only get there. Fly around and taste them all.'],
+    ['Clothes and hair', 'In the clothes shop you choose a top, trousers, a hat, shoes and glasses. You buy a thing once and can change its colour for free. Back to my uniform makes you a pilot again. The barber changes your hair.'],
+    ['Arcade', `A game costs ${fmt(1)}. Beat the record of the house and you win ${fmt(50)}, once for each game.`],
+    ['Your own car', `The showroom sells five kinds, in any colour. Your car is faster than a borrowed one. Tap Get a car under Explore and it comes to you, on every island.`],
+    ['Little shops', 'Books, toys, flowers, records and more. What you buy stays in your collection, and each thing tells you something.'],
+    ['Real life', 'Airline crews often stay one night in the city they fly to. Many pilots have a favourite cafe in every one.']] },
+  { k: 'land', g: 'For fun', n: 'Cities and land', d: 'What you can see from the air, and how pilots use it.', v: 91, secs: () => [
+    ['Big cities', 'The main airports have real city blocks with shops, flats, offices, parks and parked cars. Every region builds in its own way. Drive or walk in, and go into the shops.'],
     ['Around the city', 'A city thins out as you leave it: tall blocks, then rows of houses, then homes with gardens. Shops and warehouses stand along the main roads. Further out you find villages with a church, and farms. The map shows the small streets as thin lines.'],
     ['Flying over houses', 'Real pilots stay well above homes, because of the noise and so there is always room to glide to an open field if an engine stops. Before you fly over a town, pick a field you could reach. A good one is long, flat and near a farm track, away from hedges and wires. Land along the crop rows, not across them: the wheels roll much smoother.'],
     ['Woods, farms and water', 'Below you are forests, fields with hedges, lagoons and small islands. The desert has dunes and flat-topped rocks, and the jungle has tall towers of stone.'],
@@ -338,7 +347,7 @@ const LESSONS = [
     ['Why cars slide', 'A tyre can only grip so hard. Ask it to turn and brake at the same time and there is not enough for both. Planes landing on a wet runway have the same problem.'],
     ['Roads', 'Every airport on an island is joined by road, with bridges over the water. Cars cannot swim: drive into the sea and you start again on the road.'],
     ['Sights', 'Stars on the map are places to find on every island. The first visit pays, and all of them on one island pay extra. The Sights page, under Explore on the tablet, keeps their stories.'],
-    ['Far from a car?', 'Open the tablet, then Explore, and tap Call a car.']] },
+    ['Far from a car?', 'Open the tablet, then Explore, and tap Get a car. If you bought your own, that one comes.']] },
   { k: 'gigs', g: 'Running the airline', n: 'Jobs by car', d: 'Parcels, passengers, hot food and road races between flights.', v: 37, secs: () => [
     ['Where to find them', `Open the tablet${UI.touch ? '' : ' with T'}, then Explore, and tap Jobs by car. They need no licence and no fuel, so they help when money is short after a bad flight.`],
     ['Parcels', 'Visit three addresses in order. Stop beside each customer, inside the ring of light. The less time you use, the bigger the tip.'],

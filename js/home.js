@@ -22,6 +22,7 @@ const HOMEF = {
 };
 MAT.room = Gfx.inside(new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffe3bd, emissiveIntensity: .3 }), 1, 'room');
 { const base = MAT.room.onBeforeCompile; MAT.room.onBeforeCompile = s => { base(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;'); }; } // colours stay colours when the lamps are on
+{ const base = Gfx.inside(new THREE.MeshLambertMaterial(), 1, 'plain'); MAT.plain = MAT.room.clone(); MAT.plain.customProgramCacheKey = base.customProgramCacheKey; MAT.plain.onBeforeCompile = s => { base.onBeforeCompile(s); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;'); }; } // the same without cloth: shelves, machines, counters
 MAT.pane = new THREE.MeshLambertMaterial({ color: 0xbfe2f2, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide });
 const Home = {
   W: 6, Z0: -2, Z1: 7, H: 2.9, F: .2, RANGE: 17, t: 0, in: false,
@@ -96,7 +97,7 @@ const Home = {
   floor(s, x, z) { if (!Home.mine(s.i)) return 0; const [u, v] = Sights.local(s, x, z); return Math.abs(u) < 6.2 && v > -2.2 && v < 7.2 ? Home.F : 0; },
   tick(dt) {
     if ((Home.t -= dt) < 0) { Home.t = .3; for (const s of HOMES) if (Sights.built[s.i] && s.q && S && s.key !== Home.key(s.i)) Home.fill(s); }
-    const s = S && Home.at(), on = !!s && !G.car && Home.inside(s); for (const h of HOMES) if (h.outer && Sights.built[h.i]) h.outer.visible = !(on && h === s && G.cam.dist > .7); if (on && !Home.in) { G.cam.keep2 = G.cam.dist; if (G.cam.dist > 4.6) G.cam.dist = 4.6; } if (!on && Home.in && G.cam.keep2) { G.cam.dist = Math.max(G.cam.dist, G.cam.keep2); G.cam.keep2 = 0; } Home.in = on; MAT.room.emissiveIntensity = lerp(on ? .42 : .2, .85, W.lights || 0); if (s?.trim && (on || s.half)) { const [u, v] = Sights.local(s, camera.position.x, camera.position.z); s.half = on; [v > Home.Z0, v < Home.Z1, u > -Home.W, u < Home.W].forEach((ok, i) => { if (s.trim[i]) s.trim[i].visible = ok || !on; }); }
+    const s = S && Home.at(), on = !!s && !G.car && Home.inside(s); for (const h of HOMES) if (h.outer && Sights.built[h.i]) h.outer.visible = !(on && h === s && G.cam.dist > .7); if (on && !Home.in) { G.cam.keep2 = G.cam.dist; if (G.cam.dist > 4.6) G.cam.dist = 4.6; } if (!on && Home.in && G.cam.keep2) { G.cam.dist = Math.max(G.cam.dist, G.cam.keep2); G.cam.keep2 = 0; } Home.in = on; MAT.plain.emissiveIntensity = MAT.room.emissiveIntensity = lerp(on || Shops.in ? .42 : .2, .85, W.lights || 0); if (s?.trim && (on || s.half)) { const [u, v] = Sights.local(s, camera.position.x, camera.position.z); s.half = on; [v > Home.Z0, v < Home.Z1, u > -Home.W, u < Home.W].forEach((ok, i) => { if (s.trim[i]) s.trim[i].visible = ok || !on; }); }
   },
   action() {
     if (G.carry || G.drill || G.bail) return null; const s = Home.at(); if (!s) return null; const [u, v] = Home.local(s); if (!Home.mine(s.i)) return Math.abs(u) < 8 && v > -9 && v < 9 ? ['Look at this plot', () => UI.show('home', { i: s.i })] : null; if (Math.hypot(u, v + 13) < 5) return ['Call a taxi', () => Home.taxi(null)];
