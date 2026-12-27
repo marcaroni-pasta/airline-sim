@@ -51,13 +51,13 @@ const Flight = {
   /* can this moment be continued later? If not, the airline itself is still saved */
   can() { const s = G.ship; return !!s && !G.sandbox && !G.drill && !G.crash && !G.ride && !G.bail && !s.dead && !s.ditch && !G.player.sky && (G.mode === 'plane' || G.mode === 'foot') && !UI.pv; },
   snap() {
-    if (!Flight.can()) return null; const s = G.ship, M = Missions.cur, sx = Sar.x, flt = S.own[S.act]?.flt || [];
+    if (G.bail?.jp && !G.sandbox) return G.bail.snap || null; /* closed while falling: go on just before the jump */ if (!Flight.can()) return null; const s = G.ship, M = Missions.cur, sx = Sar.x, flt = S.own[S.act]?.flt || [];
     const F = { act: S.act, ap: S.ap, foot: G.mode === 'foot' ? [...Flight.v(Shops.in ? Shops.in.out : G.player.pos), G.player.yaw] : 0, p: Flight.v(s.pos), q: [s.q.x, s.q.y, s.q.z, s.q.w], vel: Flight.v(s.vel), wx: W.wx, air: !s.onGround }; for (const k of Flight.K) F[k] = s[k];
     F.fx = { ...s.fx }; F.bills = s.bills; F.touched = s.touched || null; F.cut = s.cutW || null; F.fl = s.fl.map(e => ({ k: e.d.k, f: flt.indexOf(e.f), at: e.f.at, n: e.f.n, t: e.t, kill: e.kill, side: e.side, pow: e.pow })); F.auto = Auto.on ? { nav: Auto.nav, h: Auto.selH, y: Auto.selY } : null; F.cam = G.cam.fz; F.fc = s.cap;
     if (M) { const { t, fly, casual, ...m } = M; if (casual) { const { P, A, ...c } = casual; m.casual = c; } if (fly) m.fly = fly.map(a => ({ ...a, f: { ...a.f }, i: flt.indexOf(a.f) })); F.M = m; F.cr = Missions.crates.map(c => [c.type, c.st === 'carry' ? 'ground' : c.st, ...Flight.v(c.st === 'carry' ? G.player.pos : c.g.position), c.g.rotation.y]); if (sx) F.sx = { got: sx.got, hp: sx.hp, t: sx.t, found: sx.found, cuts: sx.cuts, gone: sx.gone, safe: sx.safe, q: Flight.v(sx.q), c: Flight.v(sx.c) }; }
     return JSON.parse(JSON.stringify(F));
   },
-  K: ['thr', 'gear', 'gearK', 'flaps', 'flapK', 'lights', 'dmg', 'load', 'onGround', 'engine', 'n', 'ice', 'apT', 'fuel', 'cityHits', 'sb', 'sbK', 'nr', 'jam'],
+  K: ['thr', 'gear', 'gearK', 'flaps', 'flapK', 'lights', 'dmg', 'load', 'onGround', 'engine', 'n', 'ice', 'apT', 'fuel', 'cityHits', 'sb', 'sbK', 'nr', 'jam', 'jp'],
   /* a flight or a job is waiting */
   waits: s => { const F = s?.fly; return F && F.act === s.act && s.own[F.act] && (F.air || F.M) ? F : null; },
   title(F) { const m = F.M; return [F.air ? 'In the air' : m ? 'Job in progress' : '', m ? mName(m.m) : ''].filter(Boolean).join(': '); },

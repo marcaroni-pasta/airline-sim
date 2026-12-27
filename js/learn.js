@@ -448,7 +448,17 @@ const LESSONS = [
     ['When', 'Three very rare failures cannot be survived in the plane. You have about 14 seconds.'],
     ['How', `${hint('Press Space twice', 'Tap Jump out twice')}, then open the parachute (${hint('Y', 'Parachute')}). You need at least about 300 ft.`],
     ['Steering', 'Aim for open ground. Landing on water is safe too.'],
-    ['After', 'You lose the plane and the job. If you jump out of a healthy plane, insurance pays nothing.']] },
+    ['After', 'You lose the plane and the job. If you jump out of a healthy plane, insurance pays nothing. To jump for fun, take a second pilot along: see the chapter Skydiving.']] },
+  { k: 'skydive', g: 'For fun', n: 'Skydiving', d: 'Jump out while a second pilot lands your plane.', v: 97, secs: () => [
+    ['The second pilot', 'Open the tablet, then Explore, then Skydiving, and tap Take along while you stand on the ground. The pilot sits beside you and takes the controls when you jump. It costs a small fee, and only when you really jump. One of your own pilots with nothing to do comes for half. Fighter jets have no seat for a second pilot.'],
+    ['Jumping', `Climb high enough, slow down and ${hint('press Space twice', 'tap Jump out twice')}. You keep the speed of the plane for a few seconds, so jump a little before you are over the circle. That is why real skydivers count the seconds before they leave.`],
+    ['Falling', 'You speed up until the air pushes back as hard as gravity pulls. That is about 100 kt, and then you fall no faster. Steer with the stick. You can move a long way sideways, so begin early.'],
+    ['The parachute', `Open it at about 1,300 ft above the ground (${hint('Y', 'Parachute')}). If you forget, a small safety computer opens it for you at the last moment. Real skydivers wear one too.`],
+    ['The wind', 'Orange smoke beside the circle shows where the wind blows. Under the parachute it carries you along, so stay on the side the wind comes from.'],
+    ['A soft landing', `When you are about as high as a house, ${hint('press Y again', 'tap Slow down')}. This pulls the back of the parachute down like flaps, and you nearly stop. It works for only two seconds. Too early, and you sink faster afterwards.`],
+    ['Points', 'You can get 60 points for the middle of the circle, 20 for a soft landing, and 20 for the rings or for opening at a good height.'],
+    ['Parachute jobs', 'The dispatch board always has one for your plane. In show jumps, sky rings and the doctor job, you jump. In the skydiving club and the supply drop you stay at the controls: the job box tells you when to drop, because everything keeps moving forwards after it leaves the plane.'],
+    ['Getting back', `Your plane lands at the airport by itself. Walk there, or ${hint('press E', 'tap the green button')} to go straight to it.`]] },
   { k: 'stunts', g: 'For fun', n: 'Stunts, airshows and races', d: 'Rolls, loops, low passes and rings.', v: 14, drill: 'stunts', secs: () => [
     ['Barrel roll', `${hint('Press R', 'Tap Roll')} with some speed and height.`],
     ['Loop', `${PULLC()} and ${hint('press R', 'tap Roll')}. It needs more speed. You feel several times your weight, which pilots call G.`],
@@ -457,7 +467,7 @@ const LESSONS = [
     ['Races', 'Start one from the dispatch board. Fly through the rings. Gold, silver and bronze pay once each.']] }
 ];
 /* the guidebook on the pilot's tablet: a chapter opens once its lesson (or the licence named here) is finished */
-const OPENS = { start: 0, bumps: 0, push: 0, needles: 'landing', voice: 0, lively: 0, saving: 0, traffic: 0, ride: 0, crew: 0, dares: 0, home: 0, emerg: 0, tower: 0, wreck: 0, radio: 0, licence: 0, drive: 0, gigs: 0, xmas: 0, badges: 0, slow: 'takeoff', ditch: 'landing', cabin: 'prop!', controls: 0, dials: 'takeoff', weather: 'wind', plan: 'prop!', auto: 'prop!', jobs: 'prop!', money: 'prop!', check: 'prop!', hangar: 'prop!', fail: 'prop!' };
+const OPENS = { start: 0, bumps: 0, push: 0, needles: 'landing', voice: 0, lively: 0, saving: 0, traffic: 0, ride: 0, crew: 0, dares: 0, skydive: 0, home: 0, emerg: 0, tower: 0, wreck: 0, radio: 0, licence: 0, drive: 0, gigs: 0, xmas: 0, badges: 0, slow: 'takeoff', ditch: 'landing', cabin: 'prop!', controls: 0, dials: 'takeoff', weather: 'wind', plan: 'prop!', auto: 'prop!', jobs: 'prop!', money: 'prop!', check: 'prop!', hangar: 'prop!', fail: 'prop!' };
 const EXTRA = ['stall', 'auto', 'jump', 'stunts'];                    // free lessons that no licence asks for
 const PAGE = Object.fromEntries(LESSONS.map(l => [l.k, l]));
 
@@ -591,10 +601,10 @@ const Learn = {
     if (Missions.cur) return UI.toast('Finish or drop your job first', 'bad'); if (G.bail && !G.drill) return UI.toast('Go back to the hangar first'); if (!G.drill && !G.ship.onGround) return UI.toast('Land first', 'bad');
     const D = f ? Learn.fault(f) : DRILLS[k], home = G.drill?.home || { ap: S.ap, t: W.t, wx: W.wx }; G.drill = null; UI.leaveHangar(); Thrill.endRace(); Game.leaveSandbox(); G.sandbox = true; G.sbx = {}; W.freezeWx = W.freezeTime = true; W.t = 10; G.drill = { D, k, f, c, i: 0, h: 0, dt: 0, t: 0, home, was: 0 }; Learn.scene(); UI.show(null); UI.tracker();
   },
-  plane({ D, k, f, c }) { if (D?.dare) return D.dare.pl; if (D?.dis) return D.dis.pl; const own = PLANES[S.act], first = q => PLANES.findIndex(q); if (D?.win) return own.hoist ? S.act : 36; if (D?.h) return c || !own.heli ? 34 : S.act; if (own.heli && !c && !f) return D?.ap === LAGOON ? first(p => p.sea) : 0; if (c) return COURSES[c].pl ?? first(p => p.type === c); if (D?.ap === LAGOON) return own.sea ? S.act : first(p => p.sea); if (/flaps|short/.test(k) && own.noflap) return 0; return !f?.fit || f.fit(own) ? S.act : first(p => f.fit(p)); },
+  plane({ D, k, f, c }) { if (D?.dare) return D.dare.pl; if (D?.leap) return D.leap.pl; if (D?.dis) return D.dis.pl; const own = PLANES[S.act], first = q => PLANES.findIndex(q); if (D?.win) return own.hoist ? S.act : 36; if (D?.h) return c || !own.heli ? 34 : S.act; if (own.heli && !c && !f) return D?.ap === LAGOON ? first(p => p.sea) : 0; if (c) return COURSES[c].pl ?? first(p => p.type === c); if (D?.ap === LAGOON) return own.sea ? S.act : first(p => p.sea); if (/flaps|short/.test(k) && own.noflap) return 0; return !f?.fit || f.fit(own) ? S.act : first(p => f.fit(p)); },
   /* set the weather at once, without the slow change; a crosswind blows straight across the practice runway */
   sky(k) { const q = WX[k]; setWeather(k); if (k === 'Crosswind') W.windAng = Learn.base().rot + (Math.random() < .5 ? 0 : Math.PI); for (const n of ['vis', 'wind', 'gust', 'rain', 'dark']) wxNow[n] = q[n]; },
-  scene() { const d = G.drill; Dares.clear(); Dis.clear(); Auto.on = false; Auto.nav = true; Thrill.reset(); FX.clear(); G.crash = null; G.bail = null; G.player.sky = 0; Sar.clear(); UI.crash(false); UI.explain(null); Object.assign(d, { i: 0, h: 0, t: 0, was: 0, done: 0, lost: 0 }); Learn.sky(d.D.wx || 'Clear'); Game.spawnShip(Learn.plane(d), d.D.ap ?? 0); const s = G.ship; s.fuel = s.cap; s.load = d.D.load || 0; d.st = d.D.st.filter(f => f(s)); d.now = null; d.ri = -1; s.fl = []; s.fx = { ...FX0 }; d.D.go(s); s.gn = null; G.focus.copy(s.pos); G.cam.dir = null; Game.board(); G.acc = 0; },
+  scene() { const d = G.drill; Dares.clear(); Dive.clear(); Dis.clear(); Auto.on = false; Auto.nav = true; Thrill.reset(); FX.clear(); G.crash = null; G.bail = null; G.player.sky = 0; Sar.clear(); UI.crash(false); UI.explain(null); Object.assign(d, { i: 0, h: 0, t: 0, was: 0, done: 0, lost: 0 }); Learn.sky(d.D.wx || 'Clear'); Game.spawnShip(Learn.plane(d), d.D.ap ?? 0); const s = G.ship; s.fuel = s.cap; s.load = d.D.load || 0; d.st = d.D.st.filter(f => f(s)); d.now = null; d.ri = -1; s.fl = []; s.fx = { ...FX0 }; d.D.go(s); s.gn = null; G.focus.copy(s.pos); G.cam.dir = null; Game.board(); G.acc = 0; },
   update(dt) {
     const d = G.drill; if (!d || G.mode === 'menu' || d.done) return; const s = G.ship; d.dt = dt; d.t += dt; if (Sar.x) Sar.tick(dt); if (G.crash) { d.lost = 1; return; } if (d.lost || G.mode === 'foot' && !G.bail) { d.lost = 0; Learn.scene(); UI.toast('Try again'); return; }
     if (d.f && !d.was && !G.bail) { const w = d.f.when, a = { f: { k: d.f.k, n: 0, at: '' } }, ok = w === 'roll' ? s.onGround && s.speed > 7 : w === 'up' ? s.air > 1.5 && !s.onGround : /touch|hard/.test(w) ? false : w === 'climb' ? d.t > 2 && s.vel.y > 2 : d.t > 4; if (ok) Learn.fire(a, s); }
@@ -603,16 +613,16 @@ const Learn = {
   },
   fire(a, s) { G.drill.was = 1; Fault.fire(a, s, {}); },
   touch(s) { const d = G.drill; if (d?.f && !d.was && /touch|hard/.test(d.f.when)) Learn.fire({ f: { k: d.f.k, n: 0, at: '' } }, s); },
-  text() { const d = G.drill, r = d.now || d.st[d.i](G.ship); if (d.D.dare || d.D.dis) return `<b>${esc(d.D.n)}</b>${esc(r[0])}<em>${esc(r[1])}</em>`; return `<b>${esc(d.D.n)} ${Math.min(d.i + 1, d.st.length)}/${d.st.length}</b>${esc(r[0])}<em>${esc(r[1])}</em><em class="rq">${UI.touch ? 'Tap for the reason' : 'Enter: hear the reason'}</em>`; },
+  text() { const d = G.drill, r = d.now || d.st[d.i](G.ship); if (d.D.dare || d.D.dis || d.D.leap) return `<b>${esc(d.D.n)}</b>${esc(r[0])}<em>${esc(r[1])}</em>`; return `<b>${esc(d.D.n)} ${Math.min(d.i + 1, d.st.length)}/${d.st.length}</b>${esc(r[0])}<em>${esc(r[1])}</em><em class="rq">${UI.touch ? 'Tap for the reason' : 'Enter: hear the reason'}</em>`; },
   pass() {
-    const d = G.drill; if (d.D.dare) return Dares.done(); if (d.D.dis) return Dis.done(); d.done = 1; SFX.fanfare2(); let lic = 0; const was = LESSONS.filter(l => Learn.open(l.k)); if (!d.f) S.gb[d.k] = 1;
+    const d = G.drill; if (d.D.dare) return Dares.done(); if (d.D.leap) return Dive.done(); if (d.D.dis) return Dis.done(); d.done = 1; SFX.fanfare2(); let lic = 0; const was = LESSONS.filter(l => Learn.open(l.k)); if (!d.f) S.gb[d.k] = 1;
     if (d.c && !S.rat[d.c]) { const st = COURSES[d.c].st; S.trn[d.c] = Math.max(S.trn[d.c] || 0, st.indexOf(d.k) + 1); if (S.trn[d.c] >= st.length) { S.rat[d.c] = 1; lic = 1; Learn.airspace(S); } }
     if (!d.f) Learn.keep(); d.won = { won: 1, lic, add: LESSONS.filter(l => Learn.open(l.k) && !was.includes(l)).map(l => l.k) }; UI.show('drill', d.won);
   },
   /* a practice flight is never saved, but a passed lesson is */
   keep() { const h = G.drill.home, a = S.ap, t = W.t; S.ap = h.ap; W.t = h.t; G.sandbox = false; Game.save(); G.sandbox = true; S.ap = a; W.t = t; },
   /* back to where the player was */
-  end() { Dares.clear(); Dis.clear(); const h = G.drill?.home; if (!h) return; Sar.clear(); G.drill = null; G.bail = null; UI.explain(null); UI.crack(UI.ck = 0); S.ap = h.ap; W.t = h.t; Game.leaveSandbox(); Learn.sky(h.wx); },
+  end() { Dares.clear(); Dive.clear(); Dis.clear(); const h = G.drill?.home; if (!h) return; Sar.clear(); G.drill = null; G.bail = null; UI.explain(null); UI.crack(UI.ck = 0); S.ap = h.ap; W.t = h.t; Game.leaveSandbox(); Learn.sky(h.wx); },
   quit(to, arg) { Learn.end(); G.crash = null; UI.crash(false); FX.clear(); Game.spawnShip(); Game.toFoot(); UI.show(to || null, arg); UI.tracker(); },
   /* ---- the guidebook ---- */
   open(k) { const o = OPENS[k] ?? PAGE[k].drill; return !o || G.sandbox && !G.drill || (o === 'prop!' ? !!S.rat.prop : !!S.gb[o]); },
@@ -650,7 +660,7 @@ Object.assign(UI.pages, {
     return `<div class="sheet tab"><header><div><h2>${f.n}</h2><p>${f.g}</p></div><button data-a="x">All failures</button></header><div class="lesson"><h3>How it works</h3><p>${esc(f.why)}</p><h3>What you see on the ground</h3><p>${esc(f.clue)}</p><h3>If you miss it</h3><p>${esc(f.miss)}.</p><h3>What to do</h3><p>${esc(f.fixit)}</p><details><summary>For pilots</summary><p>${esc(FMORE[f.k])}</p></details></div><footer>${f.when === 'never' ? '' : `<button class="go" data-a="go">Practise it in the ${esc(p.n)}</button>`}</footer></div>`;
   },
   drill(o = G.drill.won && G.drill.done ? G.drill.won : {}) { // in place of the sandbox page while practising
-    if (G.drill.D.dare) return Dares.page(); if (G.drill.D.dis) return Dis.page(); const d = G.drill, C = COURSES[d.c], li = C ? C.st.indexOf(d.k) : -1, nk = C?.st[li + 1], L = LESSONS.find(l => l.drill === d.k), b = (a, t, on) => `<button data-a="${a}" class="${on ? 'on' : ''}">${t}</button>`;
+    if (G.drill.D.dare) return Dares.page(); if (G.drill.D.leap) return Dive.page(); if (G.drill.D.dis) return Dis.page(); const d = G.drill, C = COURSES[d.c], li = C ? C.st.indexOf(d.k) : -1, nk = C?.st[li + 1], L = LESSONS.find(l => l.drill === d.k), b = (a, t, on) => `<button data-a="${a}" class="${on ? 'on' : ''}">${t}</button>`;
     UI.act = { x: () => UI.show(null), re: () => { d.won = null; Learn.scene(); UI.show(null); }, nx: () => { Learn.start(nk, null, d.c); Learn.intro(); }, why: () => UI.show('brief', { k: d.k }), rd: () => UI.show('brief', { k: o.add[0], won: 1 }), q: () => C ? Learn.quit('school') : d.f ? Learn.quit('lesson', { k: 'fail' }) : Learn.quit('school'), g: () => Learn.quit() };
     return `<div class="sheet s"><header><div><h2>${o.lic ? 'You earned your licence' : o.won ? 'Well flown' : esc(d.D.n)}</h2><p>${C ? `${C.n}, lesson ${li + 1} of ${C.st.length}` : 'Practice flight. Nothing here is saved.'}</p></div></header><div>${o.lic ? Learn.card(d.c) : ''}${o.add?.length ? `<p class="added"><b>New in your guidebook:</b> ${o.add.map(k => PAGE[k].n).join(', ')}</p>` : ''}<div class="grid">${o.won ? '' : b('x', 'Keep flying', 1)}${o.won && nk ? b('nx', `Next: ${DRILLS[nk].n}`, 1) : ''}${o.lic ? b('g', d.c === 'prop' ? 'Start your airline' : 'Back to the airport', 1) : ''}${b('re', o.won ? 'Fly it again' : 'Start again')}${L && !o.won ? b('why', 'Explain this') : ''}${o.add?.length ? b('rd', 'Read it now') : ''}${b('q', C ? 'All licences' : d.f ? 'All failures' : 'Flight school')}${o.lic ? '' : b('g', 'Back to the airport')}</div></div></div>`;
   },

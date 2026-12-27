@@ -20,7 +20,7 @@ const Hub = {
   rent: () => Math.round(G.ship.p.fare * .006 * (Hub.sum() - 1)),
   /* ---- easy contracts for hired pilots ---- */
   easy: m => { const t = m.T; return !!t && m.contract && (t.pax || t.crates) && !t.silk && !t.timer && !t.heavy && !t.rep && !t.long && !t.xm && !t.res && !t.samples; },
-  big: m => !!m.T && (m.T.rep || hasT(m, 'silk') || hasT(m, 'heavy') || hasT(m, 'show') || hasT(m, 'long') || hasT(m, 'res')),
+  big: m => !!m.T && (m.T.rep || m.T.jm || hasT(m, 'silk') || hasT(m, 'heavy') || hasT(m, 'show') || hasT(m, 'long') || hasT(m, 'res')),
   giver(m) {
     if (!Hub.easy(m) || m.low) return null; const a = AIRPORTS[S.ap], b = AIRPORTS[m.to]; if (!b || regOf(a.i) !== regOf(b.i)) return null;
     return (S.crew || []).filter(c => c.p >= 0 && c.p !== S.act && !c.bon && Biz.fits(m, c.p) && (S.own[c.p]?.wear || 0) < .95 && !Fault.broken(c.p).length && [a, b].every(q => !q.water || PLANES[c.p].sea)).sort((x, y) => x.on - y.on || PLANES[y.p].fare - PLANES[x.p].fare)[0] || null;

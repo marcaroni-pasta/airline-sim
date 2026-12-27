@@ -32,7 +32,7 @@ const TRAFFIC = {
   grab(a, t) { const o = TRAFFIC.own(a); if (o && o !== t && o.alive && o.a === a) return false; TRAFFIC.rw.set(a.rk ?? a.i, t); return true; },
   free(t) { for (const [k, o] of TRAFFIC.rw) if (o === t) TRAFFIC.rw.delete(k); },
   mine(a, body) { // is the player on this runway, or about to land on it?
-    const s = G.ship; if (!s || s.dead || G.mode === 'menu' || G.ride) return false; if (!body && Tower.holds(a)) return true; const l = toLocal(a, s.pos.x, s.pos.z, TRAFFIC.v1 ||= V3()), hl = a.len / 2; if (Math.abs(l.x) < RW + 12 && Math.abs(l.z) < hl + 60 && s.pos.y - a.el < 90) return true; return G.mode === 'plane' && !s.onGround && Math.abs(l.x) < 260 && Math.abs(l.z) < hl + 2000 && s.pos.y - a.el < 330 && s.vel.y < 3 && Math.abs(Math.sin(s.heading - a.rot)) < .5 && l.z * Math.cos(s.heading - a.rot) > 0;
+    const s = G.ship; if (!s || s.dead || G.mode === 'menu' || G.ride || G.bail?.jp) return false; if (!body && Tower.holds(a)) return true; const l = toLocal(a, s.pos.x, s.pos.z, TRAFFIC.v1 ||= V3()), hl = a.len / 2; if (Math.abs(l.x) < RW + 12 && Math.abs(l.z) < hl + 60 && s.pos.y - a.el < 90) return true; return G.mode === 'plane' && !s.onGround && Math.abs(l.x) < 260 && Math.abs(l.z) < hl + 2000 && s.pos.y - a.el < 330 && s.vel.y < 3 && Math.abs(Math.sin(s.heading - a.rot)) < .5 && l.z * Math.cos(s.heading - a.rot) > 0;
   },
   short: (a, me) => TRAFFIC.list.some(t => t !== me && t.alive && t.a === a && t.st === 'final' && toLocal(a, t.pos.x, t.pos.z, TRAFFIC.v2 ||= V3()).z < (a.tl || a.len) / 2 + 1500),
   /* ---- moving ---- */
