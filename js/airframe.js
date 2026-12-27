@@ -10,7 +10,7 @@ function sheet(b, P, col, inner, wrap, uv) {
   const I = P.length, J = P[0].length, N = P.map(r => r.map(() => V3())), a = V3(), c = V3(), q = V3(); let s = 0;
   const quad = (i, j, f) => { const j2 = wrap ? (j + 1) % J : j + 1; f(P[i][j], P[i + 1][j], P[i + 1][j2], P[i][j2], N[i][j], N[i + 1][j], N[i + 1][j2], N[i][j2], i, j); }, each = f => { for (let i = 0; i < I - 1; i++) for (let j = 0; j < (wrap ? J : J - 1); j++) quad(i, j, f); };
   each((p, r, t, o, n0, n1, n2, n3, i) => { a.subVectors(t, p); c.subVectors(o, r); q.crossVectors(a, c); s += q.dot(a.copy(p).add(t).multiplyScalar(.5).sub(inner(i))); n0.add(q); n1.add(q); n2.add(q); n3.add(q); }); const k = s < 0 ? -1 : 1; N.flat().forEach(n => { n.normalize().multiplyScalar(k); });
-  const C = new THREE.Color(), put = (p, n, u, v) => { b.p.push(p.x, p.y, p.z); b.n.push(n.x, n.y, n.z); b.c.push(C.r, C.g, C.b); b.u.push(u, v); };
+  const C = new THREE.Color(), put = (p, n, u, v) => { b.p.push(p.x, p.y, p.z); b.n.push(n.x, n.y, n.z); b.c.push(C.r, C.g, C.b); b.u.push(u, v); b.l.push(b.lay); };
   each((p, r, t, o, n0, n1, n2, n3, i, j) => { const cc = col(i, j); if (cc === null) return; C.set(cc); const U = uv ? [[i / (I - 1), 1 - j / (J - 1)], [(i + 1) / (I - 1), 1 - j / (J - 1)], [(i + 1) / (I - 1), 1 - (j + 1) / (J - 1)], [i / (I - 1), 1 - (j + 1) / (J - 1)]] : [[.02, .02], [.02, .02], [.02, .02], [.02, .02]], V = [[p, n0, U[0]], [r, n1, U[1]], [t, n2, U[2]], [o, n3, U[3]]]; for (const x of k > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) put(V[x][0], V[x][1], ...V[x][2]); });
 }
 /* wing, tailplane, fin or winglet through sections [x, y, leading edge z, chord]. The thickness follows the bend */
@@ -29,7 +29,7 @@ function fitPlane(p) {
 }
 PLANES.forEach(fitPlane);
 function buildPlane(p, opt = {}) {
-  const s = p.spec, k = p.k, L = s.L, G0 = new THREE.Group(), b = new Bag(), gl = new Bag(), cn = new Bag(), cols = opt.cols || brand(), lv = LIVERIES[opt.liv ?? 0] || LIVERIES[0], C = q => [cols[0], cols[1], '#f4f6f7', '#23292f'][q];
+  const s = p.spec, k = p.k, L = s.L, G0 = new THREE.Group(), b = new Bag(), gl = new Bag(), cn = new Bag(), cols = (b.keep = 1, b.lay = clamp(L * k * .045, .6, 2.4), opt.cols) || brand(), lv = LIVERIES[opt.liv ?? 0] || LIVERIES[0], C = q => [cols[0], cols[1], '#f4f6f7', '#23292f'][q];
   const real = lv.real, lemon = lv.sp === 'lemon', whale = lv.sp === 'whale' || (s.whale && (real || lv.sp)), pal = real ? s.rc : lemon ? ['#ffd92e', '#f7bf12', '#ffe873', '#ffd92e', '#3f9b4f'] : lv.sp === 'whale' ? ['#3f86b8', '#f4f8fa', '#f4f8fa', '#3f86b8', '#2f6f9f'] : [C(lv.body), C(lv.belly), C(lv.stripe), C(lv.wing), C(lv.tail)], [body, belly, stripe, wing, tail] = pal;
   const shade = (c, f) => { const q = new THREE.Color(c); return q.multiplyScalar(f); }, dark = 0x23292e, metal = 0xa7b0b6, ctl = shade(wing, .82), Z = z => z - L / 2, seam = shade(body, .72);
   // ---- fuselage
@@ -46,7 +46,8 @@ function buildPlane(p, opt = {}) {
   if (s.ws) crown(...s.ws, (s.ws[1] - s.ws[0]) * .35); if (s.bw) crown(...s.bw); if (s.ws && !s.n1) for (const x of [-.02, .42, -.46]) { const [z0, z1, d] = s.ws, a = x * d / 57.3 * 1.05; sheet(b, [0, 1, 2, 3, 4].map(i => [0, 1].map(j => pt(lerp(z0, z1, i / 4) + Math.abs(x) * (z1 - z0) * .35, a + j * .05, off * 3))), () => body, () => V3(0, 0, Z(z0))); }
   (s.sw || []).forEach((w, i) => { patch(gl, 0xffffff, ...w); for (const m of [1, -1]) panes.push([...w, m, off, i]); }); const row = ([z0, z1, n, y0, y1, w]) => { for (let i = 0; i < n; i++) { const z = lerp(z0, z1 - w, i / Math.max(1, n - 1)); patch(gl, 0xffffff, z, z + w, y0, y1, [1, -1], 1, 1); for (const m of [1, -1]) panes.push([z, z + w, y0, y1, m, off, i + 9]); } }; if (s.pw) row(s.pw); if (s.pw2) row(s.pw2);
   if (s.gn) patch(gl, 0xffffff, s.gn[0], s.gn[1], F[2](1) * .9, -.75, [1, -1], 4, 4); if (s.tg) gl.add(GEO.sph, 0, 0, F[1](s.tg) - .35, Z(s.tg + .5), 0, 0, 0, .75, .7, 1);
-  if (s.pw) for (const z of [s.pw[0] - .9 * s.pw[5] - F[0](L / 2) * .5, s.pw[1] + s.pw[5]]) { const h = F[0](L / 2); patch(b, seam, z, z + h * .5, -h * .45, h * .62, [1, -1], 1, 3, 0, off * .7); patch(b, body, z + h * .04, z + h * .46, -h * .41, h * .58, [1, -1], 1, 3); }
+  if (s.pw) for (const z of [s.pw[0] - .9 * s.pw[5] - F[0](L / 2) * .5, s.pw[1] + s.pw[5]]) { const h = F[0](L / 2); const e = Math.max(.02, h * .018), y0 = -h * .45, y1 = h * .62, line = (a, c, d, f, n) => patch(b, seam, a, c, d, f, [1, -1], 1, n); // only the outline, so the stripes run on across the door
+    line(z, z + e, y0, y1, 12); line(z + h * .5 - e, z + h * .5, y0, y1, 12); line(z, z + h * .5, y0, y0 + e, 1); line(z, z + h * .5, y1 - e, y1, 1); line(z + h * .1, z + h * .24, h * .02, h * .06, 1); patch(gl, 0xffffff, z + h * .19, z + h * .31, h * .3, h * .46, [1, -1], 1, 2); }
   if (s.can) { const [z0, z1, w, h, , dk] = s.can, base = F[1]((z0 + z1) / 2) - h * .35; (dk ? gl : cn).add(GEO.sph, 0, 0, base, Z(lerp(z0, z1, .48)), dk ? .02 : .05, 0, 0, w, h * 1.35, (z1 - z0) / 2); b.box(.05, .05, .02, dark, 0, base + h * 1.3, Z(lerp(z0, z1, .3))); if (!dk) aero(b, [[0, base - .1, Z(lerp(z0, z1, .62)), (z1 - z0) * .62], [0, base + h * .98, Z(lerp(z0, z1, .72)), (z1 - z0) * .3]], .5, body); }
   for (const z of s.op || []) { const y = F[1](z); b.add(GEO.cyl, dark, 0, y - .03, Z(z), 0, 0, 0, .3, .1, .42); b.add(GEO.cyl, 0x5d3a22, 0, y + .01, Z(z + .3), .3, 0, 0, .25, .12, .1); gl.add(GEO.box, 0, 0, y + .16, Z(z - .42), -.6, 0, 0, .5, .34, .03); }
   const skin = [[0, b.count]]; // the outside skin of the body; the cockpit view leaves it out and shows the rest

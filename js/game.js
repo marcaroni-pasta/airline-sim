@@ -186,7 +186,7 @@ const PERF = {
 const tick = () => new Promise(r => setTimeout(r, 15));
 async function boot() {
   const cv = document.getElementById('view'); try { renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); } catch { document.getElementById('loadmsg').textContent = 'This game needs WebGL. Turn on hardware acceleration in your browser and reload.'; return; }
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap; try { await Promise.race([Promise.all(['800 20px "Saira Condensed"', '700 20px B612', '400 20px B612'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1800))]); } catch { }
+  renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1; renderer.shadowMap.type = THREE.PCFSoftShadowMap; try { await Promise.race([Promise.all(['800 20px "Saira Condensed"', '700 20px B612', '400 20px B612'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 1800))]); } catch { }
   const st = async (t, k) => { UI.load(t, k); await tick(); }; await st('Raising nine islands', .15); buildTerrain(); await st('Filling the sea', .45); buildSea(); buildSky(); FX.init(); BIRDS.init(); await st('Building Whale International', .65); buildAirport(AIRPORTS[0]); G.focus.set(AIRPORTS[0].x, 10, AIRPORTS[0].z); await st('Fuelling the Rusty Sparrow', .9);
   UI.init(); resize(); addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 350));
   // an iPad can take the graphics memory back while the game is in the background: save, and reload if it is not returned

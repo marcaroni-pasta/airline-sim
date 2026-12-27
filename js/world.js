@@ -62,7 +62,7 @@ const buildTerrain = () => ISLANDS.forEach((I, i) => I.reg || buildIsland(i));
 /* the far islands are raised the first time something needs them */
 function needIsland(i) { if (!W.islands[i]) buildIsland(i); }
 function buildIsland(i) {
-  const I = ISLANDS[i], CELL = I.cell || 60, mat = grain(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), .42, 0, I.sand);
+  const I = ISLANDS[i], CELL = I.cell || 60, mat = MAT.land;
   {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     const grow = (x, z, r) => { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); z0 = Math.min(z0, z - r); z1 = Math.max(z1, z + r); };
@@ -71,29 +71,25 @@ function buildIsland(i) {
     const bx = x0, bz = z0, bn = Math.ceil((x1 - x0) / CELL), bm = Math.ceil((z1 - z0) / CELL), late = AIRPORTS.filter(a => a.isl === i && a.strip); late.forEach(a => grow(a.x, a.z, a.r * 1.5)); x0 = bx - Math.ceil((bx - x0) / CELL) * CELL; z0 = bz - Math.ceil((bz - z0) / CELL) * CELL;
     const nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((z1 - z0) / CELL), H = new Float32Array((nx + 1) * (nz + 1));
     for (let b = 0; b <= nz; b++) for (let a = 0; a <= nx; a++) H[b * (nx + 1) + a] = rawHeight(i, x0 + a * CELL, z0 + b * CELL);
-    const T = W.islands[i] = { x0, z0, nx, nz, H, c: CELL, old: { a: Math.round((bx - x0) / CELL), b: Math.round((bz - z0) / CELL), nx: bn, nz: bm } };
-    const pos = [], col = [], c = new THREE.Color(), cs = ['sand', 'grass', 'rock'].map(k => new THREE.Color(I[k])), snow = new THREE.Color(0xced9e1), lava = new THREE.Color(0xff5a1f);
-    const aps = AIRPORTS.filter(a => a.isl === i);
+    const T = W.islands[i] = { x0, z0, nx, nz, H, c: CELL, old: { a: Math.round((bx - x0) / CELL), b: Math.round((bz - z0) / CELL), nx: bn, nz: bm } }; Geo.shape(i, T);
+    /* every corner knows how much sand, grass, rock and snow lies there, so that they run into each other */
+    const pos = [], col = [], mx = [], nor = [], fm = [], c = new THREE.Color(), d = new THREE.Color(), cs = ['sand', 'grass', 'rock'].map((k, q) => Gfx.earth(I[k], q)), snow = new THREE.Color(0xd3dce4), lava = new THREE.Color(0xff5a1f), white = I.theme === 'frost' || Xmas.on && !I.reg;
+    const aps = AIRPORTS.filter(a => a.isl === i), ht = (a, b) => H[clamp(b, 0, nz) * (nx + 1) + clamp(a, 0, nx)], memo = new Map();
     const vert = (a, b) => {
-      const x = x0 + a * CELL, z = z0 + b * CELL; let y = H[b * (nx + 1) + a];
+      const key = b * (nx + 1) + a; let v = memo.get(key); if (v) return v; const x = x0 + a * CELL, z = z0 + b * CELL, h = H[key]; let y = h;
       for (const p of aps) { toLocal(p, x, z, _l); if (_l.x > padX(p) - 20 && _l.x < PAD.x1 + 20 && Math.abs(_l.z) < p.len / 2 + PAD.ze + 20 && !p.water) y -= p.strip ? .7 : 2.5; } // hide under the airport slab
-      return [x, y, z];
+      const nX = ht(a - 1, b) - ht(a + 1, b), nZ = ht(a, b - 1) - ht(a, b + 1), nY = 2 * CELL, L = Math.hypot(nX, nY, nZ), up = nY / L, j = hash2(a, b) * .1 - .05, w = [0, 0, 0, 0];
+      w[2] = sstep(.9, .8, up + j); w[0] = (1 - w[2]) * sstep(4.6, 2, h + j * 20); if (I.snow) w[3] = sstep(I.snow - 40, I.snow + 60, h + j * 400) * sstep(.62, .8, up); w[2] *= 1 - w[3]; w[0] *= 1 - w[3]; w[1] = Math.max(0, 1 - w[0] - w[2] - w[3]); if (white) { w[3] += w[1]; w[1] = 0; } c.setRGB(0, 0, 0); [cs[0], cs[1], cs[2], snow].forEach((q, k) => c.add(d.copy(q).multiplyScalar(w[k])));
+      if (I.theme === 'volcano' && Math.hypot(x - I.x - 100, z - I.z + 1100) < 210) c.copy(lava); if (I.theme === 'mesa' || I.desert) c.offsetHSL(0, 0, Math.sin(h * .16) * .05 * w[2]);
+      let fw = white ? 0 : Geo.farm(I, x, z, h, up); if (fw < .05) fw = !white && I.theme !== 'dune' && h > 3 && aps.every(p => { toLocal(p, x, z, _l); return p.water || _l.x < padX(p) - 70 || _l.x > PAD.x1 + 420 || Math.abs(_l.z) > p.len / 2 + 330; }) ? -clamp((Geo.wood(I, x, z) - .06) * 2.4, 0, 1) * (1 - w[0]) * sstep(.62, .75, up) : 0; // under 0 = woods: dark ground, and a roof of leaves from far away
+      memo.set(key, v = [x, y, z, c.r, c.g, c.b, w, nX / L, up, nZ / L, fw]); return v;
     };
-    const tri = (p, q, r) => {
-      const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = r[0] - p[0], vy = r[1] - p[1], vz = r[2] - p[2];
-      const nX = uy * vz - uz * vy, nY = uz * vx - ux * vz, nZ = ux * vy - uy * vx, up = nY / Math.hypot(nX, nY, nZ), h = (p[1] + q[1] + r[1]) / 3, j = hash2(p[0] | 0, r[2] | 0) * .12 - .06;
-      c.copy(Math.max(p[1], q[1], r[1]) < 1.5 ? cs[0] : up < .84 + j ? cs[2] : cs[1]);
-      if (I.snow && h > I.snow + j * 300 && up > .7) c.copy(snow);
-      if (I.theme === 'volcano' && Math.hypot(p[0] - I.x - 100, p[2] - I.z + 1100) < 210) c.copy(lava);
-      if ((I.theme === 'mesa' || I.desert) && up < .84) c.offsetHSL(0, 0, Math.sin(h * .16) * .05);
-      c.offsetHSL(up > .84 && h > 3 ? noise2(p[0] * .0022, p[2] * .0022) * .025 : 0, 0, j * .4 + noise2(p[0] * .004, p[2] * .004) * .035);
-      for (const v of [p, q, r]) { pos.push(v[0] - I.x, v[1], v[2] - I.z); col.push(c.r, c.g, c.b); }
-    };
+    const tri = (...T) => { for (const v of T) { pos.push(v[0] - I.x, v[1], v[2] - I.z); col.push(v[3], v[4], v[5]); mx.push(...v[6]); nor.push(v[7], v[8], v[9]); fm.push(v[10]); } };
     for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) {
       const k = b * (nx + 1) + a; if (Math.max(H[k], H[k + 1], H[k + nx + 1], H[k + nx + 2]) < -14) continue;
       const A = vert(a, b), B = vert(a + 1, b), C = vert(a, b + 1), D = vert(a + 1, b + 1); tri(A, C, B); tri(B, C, D);
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+    const g = new THREE.BufferGeometry(); for (const [n, A, k] of [['position', pos, 3], ['color', col, 3], ['mixw', mx, 4], ['normal', nor, 3], ['farm', fm, 1]]) g.setAttribute(n, new THREE.Float32BufferAttribute(A, k));
     const m = new THREE.Mesh(g, mat); m.position.set(I.x, 0, I.z); m.receiveShadow = true; scene.add(m); T.mesh = m;
   }
 }
@@ -166,7 +162,7 @@ function buildSky() {
     }`
   })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   hemi = new THREE.HemisphereLight(0xffffff, 0x887766, 1); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const s = sun.shadow.camera; s.left = s.bottom = -110; s.right = s.top = 110; s.near = 50; s.far = 900; sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
+  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(SET.quality > 1 ? 2048 : 1024); const s = sun.shadow.camera; { const r = SET.quality > 1 ? 170 : 110; s.left = s.bottom = -r; s.right = s.top = r; } s.near = 50; s.far = 900; sun.shadow.bias = -.0006; sun.shadow.normalBias = .12;
   scene.add(sun, sun.target);
   // clouds: camera-facing soft quads merged into one draw
   const P = [], C = [], n = 46, r = rng(5);
@@ -190,19 +186,16 @@ function buildSky() {
 }
 
 /* ---------- airports and cities ---------- */
-const winTex = (() => { // window grid: 8x8 windows, colour map plus lit-window map
-  const mk = lit => textTex(256, 256, (g, w) => { g.fillStyle = lit ? '#000' : '#fff'; g.fillRect(0, 0, w, w); const r = rng(3); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = r(); g.fillStyle = lit ? (v > .42 ? `rgb(${230 + r() * 25},${180 + r() * 50},${90 + r() * 90})` : '#05070a') : (v > .5 ? '#31485a' : '#3d596d'); g.fillRect(x * 32 + 6, y * 32 + 7, 20, 18); } });
-  const a = mk(false), b = mk(true); for (const t of [a, b]) t.wrapS = t.wrapT = THREE.RepeatWrapping; return [a, b];
-})();
-MAT.win = new THREE.MeshLambertMaterial({ vertexColors: true, map: winTex[0], emissiveMap: winTex[1], emissive: 0xffffff, emissiveIntensity: 0 });
+Gfx.init(); MAT.win = Gfx.wall(); MAT.part = Gfx.ground(); MAT.land = Gfx.land(); MAT.shiny = Gfx.shiny(); Gfx.skin(MAT.plane); Gfx.skin(MAT.glass, 1);
 MAT.lamp = new THREE.MeshLambertMaterial({ color: 0xfff2cc, emissive: 0xffe0a0, emissiveIntensity: 0 });
 
 /* City: a list of blocks. Each block owns vertex ranges in two merged meshes, so it can vanish on its own. */
 class City {
-  constructor(a) { this.a = a; this.blocks = []; this.win = new Bag(); this.solid = new Bag(); this.id = 0; }
+  constructor(a) { this.a = a; this.blocks = []; this.cells = new Map(); this.posts = new Map(); this.mov = []; this.win = new Bag(); this.solid = new Bag(); this.id = 0; }
   put(shape, w, h, d, col, x, y, z, win) {
     const b = { x, y, z, w, h, d, col, id: this.id, on: true };
-    if (win) { const u = Math.floor(Math.random() * 8) / 8, v = Math.floor(Math.random() * 8) / 8; b.w0 = this.win.add(GEO.sides, col, x, y + h / 2, z, 0, 0, 0, w, h, d, [u, v, Math.max(1, Math.round(w / 2.2)) / 8, Math.max(1, Math.round(h / 2.8)) / 8]); b.s0 = this.solid.add(GEO.caps, Xmas.on ? 0xe4ecf1 : new THREE.Color(col).multiplyScalar(.75), x, y + h / 2, z, 0, 0, 0, w, h, d); }
+    this.solid.lay = this.lay ?? (shape === 'roof' ? 12 : shape === 'cyl' || shape === 'tank' ? 10 : 9);
+    if (win) { const st = Gfx.STY[win] || Gfx.STY[this.style || 'render'], u = Math.floor(hash2(this.id, 5) * 4), v = Math.max(0, Math.round((y - (this.y0 ?? y)) / st[2])); b.w0 = this.win.walls(w, h, d, col, x, y, z, st, u, v, this.y0 === undefined || y - this.y0 < 1 ? .62 : 1); this.solid.lay = Xmas.on ? 5 : 12; b.s0 = this.solid.add(GEO.caps, Xmas.on ? 0xe4ecf1 : 0x8b8881, x, y + h / 2, z, 0, 0, 0, w, h, d); }
     else if (shape === 'box') b.s0 = this.solid.box(w, h, d, col, x, y + h / 2, z);
     else if (shape === 'cyl') b.s0 = this.solid.add(GEO.cyl, col, x, y + h / 2, z, 0, 0, 0, w / 2, h, d / 2);
     else if (shape === 'tank') b.s0 = this.solid.add(GEO.cyl, col, x, y + h / 2, z, 0, 0, Math.PI / 2, h / 2, w, d / 2);
@@ -210,7 +203,7 @@ class City {
     else if (shape === 'dome') b.s0 = this.solid.add(GEO.dome, col, x, y, z, 0, 0, 0, w / 2, h, d / 2);
     else if (shape === 'roof') b.s0 = this.solid.add(GEO.prism, Xmas.leaf(col, .8), x, y, z, 0, 0, 0, w, h, d);
     else if (Look.G[shape]) b.s0 = this.solid.add(Look.G[shape], col, x, y, z, 0, 0, 0, w, h, d);
-    this.blocks.push(b); return b;
+    this.add(b, this.cells); return b;
   }
   /* split a box into modules so a wing takes off a corner, not the whole tower */
   tower(w, h, d, col, x, y, z, win = true, mod = 9) {
@@ -223,7 +216,7 @@ class City {
   /* a front door at human height, so you can see how big the building is */
   door(x, y, z, wide = 1.1, h = 2.05, glass = 0x24405a) { const b = (w, hh, t, c, dx, dy) => this.deco(w, hh, t, c, x + dx, y + dy, z); b(wide + .36, h + .55, .16, 0xf2f0ea, 0, 0); b(wide, h + .38, .24, glass, 0, 0); b(.08, .3, .34, 0xd8b04a, wide * .34, 1.3); }
   finish(group) {
-    this.mw = this.win.mesh(MAT.win); this.ms = this.solid.mesh(MAT.flat); group.add(this.mw, this.ms);
+    this.solid.keep = 1; this.win.s ||= []; this.mw = this.win.mesh(MAT.win); this.ms = this.solid.mesh(MAT.part); group.add(this.mw, this.ms);
     this.saveW = this.mw.geometry.attributes.position.array.slice(); this.saveS = this.ms.geometry.attributes.position.array.slice(); this.win = this.solid = null;
   }
   hide(b) {
@@ -232,11 +225,14 @@ class City {
   }
   reset() { if (!this.dirty) return; this.dirty = false; this.blocks.forEach(b => b.on = true); for (const [m, s] of [[this.mw, this.saveW], [this.ms, this.saveS]]) { m.geometry.attributes.position.array.set(s); m.geometry.attributes.position.needsUpdate = true; } }
   /* something thin that only stops people: poles and posts */
-  post(x, z, r = .3, h = 8, y = 0) { this.blocks.push({ x, y, z, w: r * 2, h, d: r * 2, col: 0, id: ++this.id, on: true, foot: true }); }
+  post(x, z, r = .3, h = 8, y = 0) { this.add({ x, y, z, w: r * 2, h, d: r * 2, col: 0, id: ++this.id, on: true, foot: true }, this.posts); }
   /* the highest roof or step under a person's feet */
-  floor(x, z, y) { let t = -1e9; for (const b of this.blocks) if (b.on && !b.foot && b.y + b.h <= y && b.y + b.h > t && Math.abs(x - b.x) < b.w / 2 + .1 && Math.abs(z - b.z) < b.d / 2 + .1) t = b.y + b.h; return t; }
+  floor(x, z, y) { let t = -1e9; for (const b of this.cells.get(City.key(x, z)) || []) if (b.on && b.y + b.h <= y && b.y + b.h > t && Math.abs(x - b.x) < b.w / 2 + .1 && Math.abs(z - b.z) < b.d / 2 + .1) t = b.y + b.h; return t; }
+  /* blocks are filed in squares of 24 metres, with 3 metres to spare, so that a big city costs no more than a village */
+  static key(x, z) { return Math.floor(x / 24) * 8192 + Math.floor(z / 24); }
+  add(b, M) { this.blocks.push(b); const p = 3; for (let i = Math.floor((b.x - b.w / 2 - p) / 24); i <= Math.floor((b.x + b.w / 2 + p) / 24); i++) for (let j = Math.floor((b.z - b.d / 2 - p) / 24); j <= Math.floor((b.z + b.d / 2 + p) / 24); j++) { const k = i * 8192 + j, L = M.get(k); if (L) L.push(b); else M.set(k, [b]); } }
   /* first live block containing a local point */
-  hit(x, y, z, pad = 0, foot = false) { for (const b of this.blocks) if (b.on && (foot || !b.foot) && Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad && y > b.y - pad && y < b.y + b.h + pad) return b; return null; }
+  hit(x, y, z, pad = 0, foot = false) { const k = City.key(x, z), in1 = L => { if (L) for (const b of L) if (b.on && (foot || !b.foot) && Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad && y > b.y - pad && y < b.y + b.h + pad) return b; return null; }; return pad > 3 ? in1(this.blocks) : in1(this.cells.get(k)) || (foot ? in1(this.posts.get(k)) || in1(this.mov) : null); }
 }
 const CITY_KIT = {
   harbor(c, r, x, y, z, i) { if (i === 0) return lighthouse(c, x, y, z); if (i % 9 === 4) { c.id++; for (const s of [-7, 7]) c.put('box', 2, 26, 2, 0xe2583e, x + s, y, z); c.put('box', 34, 3, 3, 0xe2583e, x + 6, y + 26, z); c.put('box', 3, 9, 3, 0xf2f2f2, x - 7, y + 29, z); return; } if (i % 3 === 0) { c.tower(22, 11, 26, pick2(r, [0xb0483a, 0x4d7ea8, 0xd9c7a0]), x, y, z, false, 6); return c.put('roof', 24, 5, 28, 0x6b7680, x, y + 11, z); } c.tower(12 + r() * 6, 9 + r() * 20, 12 + r() * 5, pick2(r, [0xf1e4cf, 0xd88c6a, 0xcfdbe3, 0xe8b45a]), x, y, z); },
@@ -261,11 +257,11 @@ function buildAirport(a) {
   needIsland(a.isl); Roads.get(a.isl); if (a.strip) return Strip.build(a);
   const g = new THREE.Group(); g.position.set(a.x, a.el, a.z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.atan(a.slope || 0), a.rot, 0);
   const I = ISLANDS[a.isl], hl = a.len / 2, city = new City(a), R = rng(a.i * 91 + 7), bag = new Bag(), glow = new Bag(), A = { a, g, city, cones: [] };
-  const icy = I.theme === 'frost', grass = new THREE.Color(a.water ? I.sand : I.grass).getHex(), zEnd = hl + PAD.ze;
+  const icy = I.theme === 'frost', grass = a.water ? I.sand : Gfx.earth(I.grass, 1).getHex(), zEnd = hl + PAD.ze;
   // ground slab, apron, taxiways
   if (a.water) { bag.box(PAD.x1 - 48, 16, PAD.w * 2, I.sand, (PAD.x1 + 48) / 2, -8.2, 0); bag.add(GEO.box, 0x8a9299, 34, -1.7, -30, 0, 0, Math.atan(3.4 / 28), 31, 1, 66); }
-  else { const s = new Bag(); s.box(PAD.x1 - padX(a), 14, zEnd * 2, grass, (padX(a) + PAD.x1) / 2, -7.06, 0); const m = s.mesh(MAT.turf ||= grain(new THREE.MeshLambertMaterial({ vertexColors: true }), .42), false); m.receiveShadow = true; g.add(m); }
-  const paint = new Bag(), top = (w, d, col, x, z, y = 0) => paint.add(GEO.caps, col, x, y - .5, z, 0, 0, 0, w, 1, d);
+  else { const s = new Bag(); s.box(PAD.x1 - padX(a), 14, zEnd * 2, grass, (padX(a) + PAD.x1) / 2, -7.06, 0); const m = Gfx.turf(s, icy || Xmas.on && !I.reg); m.receiveShadow = true; g.add(m); }
+  const paint = new Bag(); paint.auto = 1; const top = (w, d, col, x, z, y = 0) => paint.add(GEO.caps, col, x, y - .5, z, 0, 0, 0, w, 1, d);
   const ap = a.lay.ap || (icy ? 0xa9bccb : 0x9aa1a6), rw = a.lay.rw ? a.lay.rw : icy ? 0x8ba3b5 : I.theme === 'coral' && !a.water ? 0xb9a67c : 0x4b5158;
   top(APRON.x1 - APRON.x0, APRON.z * 2, ap, (APRON.x0 + APRON.x1) / 2, 0, .04);
   if (!a.water) {
@@ -285,7 +281,7 @@ function buildAirport(a) {
   // hangar floor
   top(73, 100, 0xb9c0c4, 348, 160, .08); for (const s of [-1, 1]) top(73, .7, 0xf2c200, 348, 160 + s * 48.5, .13); top(.7, 100, 0xf2c200, 312.6, 160, .13); top(20, 20, 0xd6dbde, 373, 124.5, .12);
   if (a.mega) Mega.ground(a, top, ap, rw); Lay.ground(a, top, ap, rw, paint);
-  const pm = paint.mesh(grain(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), .2, 7.5), false); pm.receiveShadow = true; g.add(pm);
+  const pm = Gfx.field(paint); pm.receiveShadow = true; g.add(pm);
   // terminal, tower, hangar: city blocks too, so they break
   Look.terminal(A, city); const [ux, uy, uz] = Look.tower(a, city); Look.hangar(a, city);
   for (const s of [-1, 1]) { bag.box(.18, 4.2, .18, 0x6d7a83, 309, 2.1, SPOT.school[1] + s * 3.2); city.post(309, SPOT.school[1] + s * 3.2); } bag.box(.12, 1.9, 7.2, 0x6d7a83, 308.95, 3.3, SPOT.school[1]);
@@ -302,14 +298,14 @@ function buildAirport(a) {
   city.post(40, a.water ? 90 : 60); bag.cyl(.15, 7, 0xeeeeee, 40, 3.5, a.water ? 90 : 60); A.sock = new THREE.Mesh(new THREE.CylinderGeometry(.35, .9, 5, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 2.5), new THREE.MeshLambertMaterial({ color: 0xff7a1a, side: THREE.DoubleSide })); A.sock.position.set(40, 7, a.water ? 90 : 60); g.add(A.sock);
   // district: blocks of two by two buildings with streets between them
   const lush = !!I.jungle, n = a.mega ? 150 : a.city === 'neon' ? 58 : 44, lw = a.mega ? 14 : 6, lc = a.mega ? 26 : 14, side = a.cliff || a.water, L = V3(), W2 = 16, cell = (o, k) => o + k * 34 + Math.floor(k / 2) * W2, at = []; let placed = 0;
-  for (let k = 0; placed < n && k < 900; k++) {
+  const dense = Metro.on(a); if (dense) Metro.grid(a, at, hl, side); else for (let k = 0; placed < n && k < 900; k++) {
     let x, z; if (side) { x = cell(460, k % 8) + (R() - .5) * 5; z = cell(-200, Math.floor(k / 8)) + (R() - .5) * 5; if (z > 240) break; }
     else { const col = k % lc, row = Math.floor(k / lc); x = (col < lw ? -cell(78, lw - 1 - col) : cell(62, col - lw)) + (R() - .5) * 5; z = -hl - 165 - cell(0, row) + (R() - .5) * 5; if (row > 14) break; if (R() < .28) continue; }
     toWorld(a, x, 0, z, L); const ty = Math.min(terrainY(L.x, L.z), terrainY(L.x + 9, L.z + 9), terrainY(L.x - 9, L.z - 9)); if (ty < 1.5) continue;
     (a.mega ? Mega.block : CITY_KIT[a.city])(city, R, x, ty - a.el - (a.slope || 0) * z - .4, z, placed++); at.push([x, z]);
   }
   if (a.mega) Mega.halls(a, city, bag, R); Lay.build(a, city);
-  const cityLights = buildStreets(A, at, side, hl);
+  const cityLights = buildStreets(A, at, side, hl); Metro.pools(A, cityLights); if (dense) Metro.build(A, R, side);
   A.mark = Mark.put(A);
   city.finish(g);
   // terminal name, hangar brand sign
@@ -333,14 +329,8 @@ function buildAirport(a) {
   A.papi = []; if (!a.water) for (const s of [-1, 1]) { const P = []; for (let k = 0; k < 4; k++) P.push(-RW - 6 - k * 4, .9, s * (hl - 110)); const pts = glowPoints(P, Array(12).fill(1), 9); pts.material.uniforms.op.value = 1; g.add(pts); A.papi.push({ s, pts, z: s * (hl - 110) }); }
   // approach lights before both ends: switched on in fog, rain and darkness. They shine further through fog than anything else
   if (!a.water) { const P = [], C = [], put = (x, z) => { const w = toWorld(a, x, 0, z); P.push(x, Math.max(terrainY(w.x, w.z), 0) - a.el - (a.slope || 0) * z + 2, z); C.push(1, .82, .38); }; for (const s of [-1, 1]) for (let d = 25; d < 420; d += 30) for (let x = d === 175 || d === 295 ? -20 : -2; x <= (d === 175 || d === 295 ? 20 : 2); x += 4) { put(x, s * (hl + d)); if (a.mega) put(x + Mega.X, s * (Mega.LEN / 2 + d)); } const L = A.appr = glowPoints(P, C, 9), m = L.material; m.blending = THREE.NormalBlending; m.uniforms.far = { value: 1 }; g.add(L); }
-  // trees and rocks around the airport, kept off the approach
+  // the woods are in Wood (geo.js); here only the orchard
   const tb = new Bag();
-  for (let k = 0; k < (a.mega || lush ? 5200 : 2400) && tb.count < 90000; k++) {
-    const ang = R() * 6.283, rr = 200 + R() * a.r * 1.05; L.set(a.x + Math.cos(ang) * rr, 0, a.z + Math.sin(ang) * rr); toLocal(a, L.x, L.z, _l); const lx = _l.x, lz = _l.z;
-    if (Roads.near(L.x, L.z, 11, a.isl) || Sights.of(a.isl).some(s => Math.hypot(s.x - L.x, s.z - L.z) < s.R + 9) || Mark.near(a, lx, lz, 8) || Math.abs(lx) < 60 || a.mega && lx > -1200 && lx < 700 && lz < hl + 200 && lz > -hl - 800 || (lx > -330 && lx < 825 && Math.abs(lz) < Math.max(hl + 110, 290)) || (lx > -330 && lx < 525 && lz < 0 && lz > -hl - 700)) continue;
-    if (noise2(L.x * .006, L.z * .006) + R() * .5 < (I.theme === 'dune' || I.theme === 'volcano' ? .55 : lush ? -.35 : .2)) continue;
-    const y = terrainY(L.x, L.z); if (y < 4.5 || y > 460) continue; tree(tb, I.tree, lx, y - a.el - (a.slope || 0) * lz, lz, 1.1 + R() * 1.1, R);
-  }
   if (a.city === 'citrus') for (let i = 0; i < 9; i++) for (let j = 0; j < 14; j++) { const x = -260 - i * 13, z = -230 + j * 24; toWorld(a, x, 0, z, L); const y = terrainY(L.x, L.z) - a.el - a.slope * z; tb.add(GEO.ico, 0x3f8f3a, x, y + 2.6, z, 0, i + j, 0, 2.6); for (let k = 0; k < 4; k++) tb.add(GEO.ico, 0xffb52e, x + Math.cos(k * 1.6 + i) * 2.2, y + 2 + k * .5, z + Math.sin(k * 1.6 + i) * 2.2, 0, 0, 0, .35); tb.cyl(.25, 1.6, 0x6e4a2c, x, y + .6, z); }
   Xmas.deck(A, bag, cityLights);
   if (tb.count) g.add(tb.mesh(MAT.flat)); g.add(bag.mesh(MAT.flat));
@@ -352,20 +342,23 @@ function buildStreets(A, at, side, hl) {
     if (x > padX(a) && x < PAD.x1 && Math.abs(z) < hl + PAD.ze && !a.water) return -.06; if (a.water && x > 48 && x < PAD.x1 && Math.abs(z) < PAD.w) return 0; toWorld(a, x, 0, z, W); const y = terrainY(W.x, W.z); return y < 1.2 ? null : y - a.el - (a.slope || 0) * z; };
   const main = 414; if (side) { for (let k = 0; k < 4; k++) V.push(k ? 460 + k * 84 - 25 : main); for (let k = 0; k < 6; k++) H.push(-200 + k * 84 - 25); } else { for (let k = 0; k < (a.mega ? 7 : 5); k++) V.push(62 + k * 84 - 25); for (let k = 0; k < (a.mega ? 8 : 4); k++) V.push(-78 - k * 84 + 25); for (let k = 0; k < 8; k++) H.push(-hl - 165 - k * 84 + 25); }
   const VX = V.filter(x => x === main || x > x0 - 6 && x < x1 + 6), HZ = H.filter(z => z > z0 - 6 && z < z1 + 6); if (!HZ.length) return [];
-  const pos = [], col = [], C = { road: icyCol(a, 0x43484e), walk: icyCol(a, 0xb5b1a8), line: 0xf3f1e6, mid: 0xf2c200 }, c = new THREE.Color(), quad = (p, color) => { c.set(color); for (const i of [0, 1, 2, 2, 1, 3]) { pos.push(...p[i]); col.push(c.r, c.g, c.b); } };
+  const pos = [], col = [], lay = [], C = { road: icyCol(a, 0x43484e), walk: icyCol(a, 0xa8a49b), kerb: 0x8f8c85, line: 0xf3f1e6, mid: 0xf2c200 }, c = new THREE.Color(), quad = (p, color) => { c.set(color); const l = color === C.road ? 0 : color === C.walk ? 1 : 13; for (const i of [0, 1, 2, 2, 1, 3]) { pos.push(...p[i]); col.push(c.r, c.g, c.b); lay.push(l); } };
   // a strip along a street from u0 to u1, between offsets a0 and a1 from its centre line
   const strip = (vert, k, u0, u1, a0, a1, up, color) => { const n = Math.max(1, Math.ceil(Math.abs(a1 - a0) / 4.5)); for (let i = 0; i < n; i++) { const p0 = a0 + (a1 - a0) * i / n, p1 = a0 + (a1 - a0) * (i + 1) / n, P = [[p0, u0], [p0, u1], [p1, u0], [p1, u1]].map(([o, u]) => { const x = vert ? k + o : u, z = vert ? u : k + o, y = gy(x, z); return y === null ? null : [x, y + up, z]; }); if (P.every(Boolean)) quad(vert ? P : [P[0], P[2], P[1], P[3]], color); } };
+  const kerb = (vert, k, u0, u1, s) => { const o = s * 4.3, P = [u0, u1].map(u => { const x = vert ? k + o : u, z = vert ? u : k + o, y = gy(x, z); return y === null ? null : [[x, y + .04, z], [x, y + .24, z]]; }); if (P[0] && P[1]) quad([P[0][0], P[1][0], P[0][1], P[1][1]], C.kerb); };
   const poles = new Bag(), heads = new Bag(), lampAt = (x, z, dx, dz) => { const y = gy(x, z); if (y === null || x > 390 && x < 440 && z > 208 && z < 242 || Math.abs(x) < 48 && z > -hl - 420 && !side) return; poles.add(GEO.cyl6, 0x3d464d, x, y + 3.4, z, 0, 0, 0, .13, 6.9, .13); poles.box(.36, .5, .36, 0x3d464d, x, y + .25, z); poles.box(Math.abs(dx) * 1.9 + .12, .12, Math.abs(dz) * 1.9 + .12, 0x3d464d, x + dx * .9, y + 6.8, z + dz * .9); heads.box(Math.abs(dx) * .8 + .34, .18, Math.abs(dz) * .8 + .34, 0xffffff, x + dx * 1.7, y + 6.7, z + dz * 1.7); out.push([x + dx * 1.7, y + 6.4, z + dz * 1.7]); city.post(x, z, .2, 7, y); };
   const run = (vert, k, from, to, cross) => {
     const near = u => cross.some(q => Math.abs(q - u) < 7.5); let i = 0; for (let u = from; u < to - .1; u += 4, i++) {
       const e = Math.min(to, u + 4), m = (u + e) / 2, open = near(m); strip(vert, k, u, e, -4.3, 4.3, vert ? .13 : .15, C.road); if (open) continue;
-      for (const s of [-1, 1]) strip(vert, k, u, e, s > 0 ? 4.3 : -6.4, s > 0 ? 6.4 : -4.3, .24, C.walk); if (i % 2) strip(vert, k, u + .6, e - .6, -.13, .13, .19, C.mid);
+      for (const s of [-1, 1]) strip(vert, k, u, e, s > 0 ? 4.3 : -6.4, s > 0 ? 6.4 : -4.3, .24, C.walk); for (const s of [-1, 1]) kerb(vert, k, u, e, s); if (i % 2) strip(vert, k, u + .6, e - .6, -.13, .13, .19, C.mid);
       if (near(u - 4) || near(u + 8)) { const w = near(u - 4) ? u : e - 2.4; for (let q = -3.4; q < 3.6; q += 1.7) strip(vert, k, w, w + 2.4, q - .42, q + .42, .2, C.line); }
       if (i % 7 === 3) { const s = i % 2 ? 1 : -1, x = vert ? k + s * 5.6 : m, z = vert ? m : k + s * 5.6; lampAt(x, z, vert ? -s : 0, vert ? 0 : -s); }
     }
   };
   const hz0 = Math.min(...HZ), hz1 = Math.max(...HZ), vx0 = Math.min(...VX), vx1 = Math.max(...VX), airport = side ? [Math.min(hz0, -160), Math.max(hz1, 230)] : [hz0, 235];
   for (const x of VX) run(true, x, x === main ? airport[0] : hz0, x === main ? airport[1] : hz1, HZ); for (const z of HZ) run(false, z, vx0, vx1, VX);
+  // the four corners of every crossing
+  for (const x of VX) for (const z of HZ) for (const s of [-1, 1]) for (const t of [-1, 1]) { const q = [[4.3, 4.3], [4.3, 10.4], [6.7, 4.3], [6.7, 10.4]].concat([[6.7, 4.3], [6.7, 6.7], [10.4, 4.3], [10.4, 6.7]]).map(([o, r]) => { const X = x + s * o, Z = z + t * r, y = gy(X, Z); return y === null ? null : [X, y + .238, Z]; }); for (const e of [q.slice(0, 4), q.slice(4)]) if (e.every(Boolean)) quad(e, C.walk); }
   const signals = []; A.streets = { VX, HZ, main, ends: airport, gy, signals };
   // corners: a street sign on one side, a stop sign or traffic light on the other
   const names = new Bag(), plane = new THREE.PlaneGeometry(1, 1), town = a.n.split(' ')[0], label = [`${town} Street`, 'Airport Road', 'Runway Avenue', 'Harbour Lane', 'Pilot Street', 'Propeller Road', 'Hangar Lane', 'Sky Avenue']; let nth = 0;
@@ -374,8 +367,8 @@ function buildStreets(A, at, side, hl) {
     if (y !== null) { const q = x + 5.7, r = z + 5.7, l = x === main ? 1 : nth % 8; poles.add(GEO.cyl6, 0x59646c, q, y + 1.47, r, 0, 0, 0, .07, 2.94, .07); city.post(q, r, .15, 3.4, y); for (const t of [0, 1]) { const yy = y + 3.15 + t * .5; poles.box(t ? .07 : 2.3, .44, t ? 2.3 : .07, 0x1f6b45, q, yy, r); for (const s of [0, Math.PI]) names.add(plane, 0xffffff, q + (t ? (s ? -.05 : .05) : 0), yy, r + (t ? 0 : s ? -.05 : .05), 0, (t ? Math.PI / 2 : 0) + s, 0, 2.2, .4, 1, [0, 1 - ((t ? (l + 3) % 8 : l) + 1) / 8, 1, 1 / 8]); } }
     if (y2 !== null) { const q = x - 5.7, r = z - 5.7; if (nth % 2) { signals.push({ x, z, px: q, pz: r, y: y2 + 5.02 }); poles.add(GEO.cyl6, 0x2e353a, q, y2 + 2.2, r, 0, 0, 0, .1, 4.4, .1); poles.box(.5, 1.4, .5, 0x1b1f22, q, y2 + 4.6, r); for (let i = 0; i < 3; i++) for (const [ex, ez] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) poles.add(GEO.cyl6, [0x4a1512, 0x5a4a12, 0x173d22][i], q + ex * .27, y2 + 5.02 - i * .42, r + ez * .27, ez ? Math.PI / 2 : 0, 0, ex ? Math.PI / 2 : 0, .15, .06, .15); } else { poles.add(GEO.cyl6, 0x9aa5ac, q, y2 + 1.3, r, 0, 0, 0, .06, 2.6, .06); poles.add(new THREE.CylinderGeometry(.48, .48, .06, 8).rotateY(Math.PI / 8).rotateX(Math.PI / 2).toNonIndexed(), 0xd3262a, q, y2 + 2.75, r); poles.box(.62, .13, .08, 0xffffff, q, y2 + 2.75, r); } city.post(q, r, .2, 4.4, y2); }
   }
-  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, MAT.street ||= grain(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), .2)); m.receiveShadow = true; g.add(m, poles.mesh(MAT.flat));
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 1)); geo.computeVertexNormals(); { const N = geo.attributes.normal.array; for (let i = 0; i < N.length; i += 3) if (N[i + 1] < 0) { N[i] *= -1; N[i + 1] *= -1; N[i + 2] *= -1; } }
+  const m = new THREE.Mesh(geo, MAT.street ||= Gfx.ground({ mat: { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 } })); m.receiveShadow = true; g.add(m, poles.mesh(MAT.flat));
   if (heads.count) g.add(heads.mesh(MAT.lamp, false)); if (names.count) { const t = new THREE.Mesh(names.geo(), new THREE.MeshBasicMaterial({ map: textTex(512, 768, (q, w, h) => { q.fillStyle = '#1f6b45'; q.fillRect(0, 0, w, h); q.fillStyle = '#fff'; q.textAlign = 'center'; q.textBaseline = 'middle'; label.forEach((s, i) => fitText(q, s, w / 2, i * 96 + 51, w - 40, 74)); }) })); t.userData.ownMat = 1; g.add(t); }
   return out;
 }
@@ -463,7 +456,7 @@ function updateWorld(dt, focus) {
   const ang = (W.t - 6) / 12 * Math.PI, sd = skyU.sun.value.set(Math.cos(ang), Math.sin(ang), .35).normalize();
   skyU.glow.value.lerpColors(a[3], b[3], u).multiplyScalar(day * (1 - dk)); skyU.stars.value = sstep(19.2, 21, W.t) + 1 - sstep(4, 5.4, W.t); skyU.stars.value *= 1 - dk; Lands.tick(I); const fk = w.tint || wxNow.rain > .1 ? 0 : sstep(2900, 1100, wxNow.vis); if (fk) { skyU.bot.value.lerp(_c.setRGB(.74, .78, .8).multiplyScalar(.07 + day * .93), fk * .85); skyU.top.value.lerp(skyU.bot.value, fk * .93); skyU.glow.value.multiplyScalar(1 - fk * .85); } W.flash = Math.max(0, W.flash - dt * 4); skyU.flash.value = W.flash;
   scene.fog.color.copy(skyU.bot.value).addScalar(W.flash * .3); const vis = Lands.vis(wxNow.vis, focus.y); scene.fog.near = vis * .12; scene.fog.far = vis; seaU.near.value = vis * .12; seaU.far.value = vis; W.vis = vis;
-  sun.color.lerpColors(a[3], b[3], u); sun.intensity = lerp(a[4], b[4], u) * Math.max(.06, 1 - dk * 1.2) * 1.25; hemi.intensity = lerp(a[5], b[5], u) * (1 - dk * .3) * 1.5 + W.flash * 3; hemi.color.copy(skyU.top.value).lerp(_c.setRGB(1, 1, 1), .62); hemi.groundColor.copy(skyU.bot.value).multiplyScalar(.55);
+  sun.color.lerpColors(a[3], b[3], u); sun.intensity = lerp(a[4], b[4], u) * Math.max(.06, 1 - dk * 1.2) * 1.9; hemi.intensity = lerp(a[5], b[5], u) * (1 - dk * .3) * 1.15 + W.flash * 3; hemi.color.copy(skyU.top.value).lerp(_c.setRGB(1, 1, 1), .62); hemi.groundColor.copy(skyU.bot.value).multiplyScalar(.55);
   const dir = sd.y > 0 ? sd : _v.copy(sd).negate(); _v2.set(dir.x, Math.max(dir.y, .16), dir.z).normalize(); sun.target.position.set(Math.round(focus.x / 4) * 4, focus.y, Math.round(focus.z / 4) * 4); sun.position.copy(sun.target.position).addScaledVector(_v2, 420);
   seaU.time.value += dt; seaU.deep.value.set(I.theme === 'volcano' ? 0x123247 : 0x0a4a73).multiplyScalar(.12 + day * .88).lerp(grey, dk * .45); seaU.shal.value.set(I.theme === 'coral' ? 0x43d6c6 : 0x2ba6b5).multiplyScalar(.12 + day * .88).lerp(grey, dk * .4); seaU.sunCol.value.copy(sun.color).multiplyScalar((1 - dk) * (day * .9 + .1)); seaU.chop.value = .7 + wxNow.wind * .09;
   sea.position.set(camera.position.x, 0, camera.position.z); sea.position.y = W.sink || 0; sky.position.copy(camera.position);
@@ -472,7 +465,7 @@ function updateWorld(dt, focus) {
   const ru = rain.material.uniforms; const flakes = Xmas.on && wxNow.rain <= .04 && !w.tint && !I.reg; rain.visible = (wxNow.rain > .04 || flakes) && focus.y < 1500; if (rain.visible) { const snow = Xmas.on && !I.reg && !w.tint, soft = snow || Lands.soft.has(W.local) || W.local === 'Snow' || W.local === 'Ash fall' || W.local === 'Eruption' || W.local === 'Dust storm'; ru.vel.value.set(W.wind.x * (soft ? 2 : 1), soft ? -4 : -28, W.wind.z * (soft ? 2 : 1)); ru.off.value.addScaledVector(ru.vel.value, dt); for (const q of ['x', 'y', 'z']) ru.off.value[q] %= 600; ru.op.value = flakes ? .55 : snow ? .6 + wxNow.rain * .4 : wxNow.rain * .5; ru.streak.value = soft ? .03 : .05; ru.col.value.set(w.tint || (snow ? 0xffffff : 0xbfd4e4)).multiplyScalar(.35 + day * .75); }
   if (W.local === 'Thunderstorm' && Math.random() < dt / 7) { W.flash = 1; const d = rand(400, 2600), an = rand(6.283); FX.bolt(focus.x + Math.cos(an) * d, focus.z + Math.sin(an) * d); SFX.thunder(d); }
   // lights
-  const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); MAT.win.emissiveIntensity = W.lights * .95; MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
+  const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); Gfx.tick(); Metro.tick(dt); MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
   for (const A of live.values()) {
     const lit = wxNow.vis < 3300 || W.lights > .3; A.lights.material.uniforms.op.value = Math.max(W.lights, wxNow.vis < 2000 ? .9 : .12); if (A.appr) { A.appr.material.uniforms.op.value = lit ? 1 : 0; A.appr.material.uniforms.far.value = wxNow.vis * 1.35; } A.pools.material.opacity = W.lights * .55; A.sock.rotation.set(clamp(.9 - sp * .09, 0, .9), Math.atan2(W.wind.x, W.wind.z) - A.a.rot, 0);
     for (const p of A.papi) { toLocal(A.a, focus.x, focus.z, _l); const d = Math.abs(_l.z - p.z), deg = Math.atan2(focus.y - A.a.el - 2, d) * 57.3, c = p.pts.geometry.attributes.color; for (let k = 0; k < 4; k++) { const white = deg > 2.6 + k * 1.1; c.setXYZ(k, 1, white ? 1 : .08, white ? .95 : .05); } c.needsUpdate = true; }
