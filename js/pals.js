@@ -9,6 +9,9 @@ const Pals = {
   SAY: ['Hello!', 'Follow me!', 'Wait for me', "Let's land", 'Look at this!', 'Good job!'],
   st: '', host: false, code: '', peer: null, link: null, f: null, err: '', me: Math.random().toString(36).slice(2, 12), find: true, want: 0,
   num: (v, m = 1e7) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < m, vec: (a, n) => Array.isArray(a) && a.length === n && a.every(v => Pals.num(v)),
+  SLOW: 'Time runs at normal speed while you play together',
+  /* connected right now */
+  together: () => !!(Pals.link && Pals.f && !Pals.f.away),
   on: () => !!Pals.f, script: {},
   load: f => Pals.script[f] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/' + f; s.onload = ok; s.onerror = () => { delete Pals.script[f]; s.remove(); no(new Error('load')); }; document.head.append(s); }),
   show() { if (UI.scr === 'pals' || UI.scr === 'palscan') UI.show('pals'); },
@@ -74,7 +77,7 @@ const Pals = {
   /* what the friend needs to draw us. m: 0 menu, 1 flying, 2 on foot, 3 falling, 4 parachute, 5 inside a shop or a seat */
   state(now) {
     const s = UI.pv ? UI.real : G.ship, p = G.player, md = UI.hmode || G.mode, r = v => Math.round(v * 1000) / 1000, m = md === 'menu' ? 0 : G.ride ? 5 : md === 'plane' ? 1 : p.sky === 1 ? 3 : p.sky ? 4 : Shops.in ? 5 : 2, own = s.own || {}, o = { k: 's', n: Pals.n = (Pals.n || 0) + 1, t: Math.round(now), m, p: [r(s.pos.x), r(s.pos.y), r(s.pos.z)], q: [r(s.q.x), r(s.q.y), r(s.q.z), r(s.q.w)], v: [0, 0, 0], i: s.p.i, l: own.liv || 0, d: own.dec ? 1 : 0, a: [r(s.rpm || 0), s.p.fixed ? 1 : r(s.gearK), s.lights | 0, r(s.thr), s.onGround ? 1 : 0], z: G.paused || document.hidden ? 1 : 0, x: s.dead || G.crash || G.bail?.lost ? 1 : 0 };
-    if (!G.paused && (md === 'plane' || G.bail)) { const k = Auto.on ? Auto.rate : 1; o.v = [r(s.vel.x * k), r(s.vel.y * k), r(s.vel.z * k)]; } if (md === 'foot' && !G.car && !Shops.in) o.g = [r(p.pos.x), r(p.pos.y), r(p.pos.z), r(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), r(p.speed || 0)];
+    if (!G.paused && (md === 'plane' || G.bail)) { o.v = [r(s.vel.x), r(s.vel.y), r(s.vel.z)]; } if (md === 'foot' && !G.car && !Shops.in) o.g = [r(p.pos.x), r(p.pos.y), r(p.pos.z), r(Math.atan2(Math.sin(p.yaw), Math.cos(p.yaw))), r(p.speed || 0)];
     if (md === 'foot' && G.car) { const c = G.car, wr = Math.atan2(Math.sin(c.yaw), Math.cos(c.yaw)), own = c.D.n === 'car you bought' && S.town?.c?.[S.town.d]; o.c = { k: c.k, o: own ? own.c : -1, p: [r(c.pos.x), r(c.pos.y), r(c.pos.z), r(c.pitch), r(wr), r(c.roll)] }; } return o;
   },
   /* ---- every frame ---- */
@@ -204,17 +207,23 @@ Object.assign(UI.pages, {
 { // into the game: a button on the first screen and under Explore, the friend on the map, and one step per frame
   const main = UI.pages.main; UI.pages.main = function () { const h = main.call(UI); UI.act.pals = () => UI.show('pals'); return h.replace('<button data-a="set">', `<button data-a="pals">Play with a friend<small>${Pals.f ? esc(Pals.f.n) : Pals.st === 'open' ? `Room ${Pals.code}` : ''}</small></button><button data-a="set">`); };
   const exp = UI.pages.explore; UI.pages.explore = function () { const h = exp.call(UI); return h.replace(/(<div class="apps[^"]*">)/, `$1${Tab.tile('pals', 'Play with a friend', Pals.f ? `With ${Pals.f.n}` : 'Fly together on two devices')}`); };
-  const frame = Game.frame; Game.frame = function (dt) { frame.call(Game, dt); Safe.run('pals', () => Pals.tick(dt)); };
+  /* together, time runs at its normal speed for both: no faster time on autopilot, as a passenger or in the sandbox. It comes back when you are alone again */
+  const slow = () => { if (!Pals.together()) return; if (Auto.on && Auto.rate > 1 || G.ride && Ride.rate > 1) UI.toast(Pals.SLOW); Auto.rate = Ride.rate = 1; if (G.speed > 1) G.speed = 1; };
+  const upd = Auto.update; Auto.update = function (...a) { const v = upd.apply(Auto, a); if (Pals.together()) Auto.rate = 1; return v; };
+  for (const [o, k] of [[Auto, 'time'], [Ride, 'fast']]) { const f = o[k]; o[k] = function (...a) { return Pals.together() ? UI.toast(Pals.SLOW) : f.apply(o, a); }; }
+  const quick = UI.quick; UI.quick = function () { quick.call(UI); const b = $('b-warp'), t = Pals.together(); if (t) { b.hidden = true; Pals.hid = 1; } else if (Pals.hid) { Pals.hid = 0; b.hidden = !(G.ride || G.mode === 'plane' && !G.crash && Auto.on); } };
+  const frame = Game.frame; Game.frame = function (dt) { slow(); frame.call(Game, dt); Safe.run('pals', () => Pals.tick(dt)); };
   const map = WMap.prototype.draw; WMap.prototype.draw = function (dt) { map.call(this, dt); const f = Pals.f; if (!f?.pos || !f.m || f.away) return; const g = this.g, x = clamp(this.X(f.pos.x), 10, this.w - 10), y = clamp(this.Y(f.pos.z), 10, this.h - 10); g.setTransform(this.k, 0, 0, this.k, 0, 0); g.fillStyle = f.c1; g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, 8, 0, 7); g.fill(); g.stroke(); g.textAlign = 'center'; g.font = '800 14px "Saira Condensed", "Arial Narrow", sans-serif'; g.lineWidth = 3.5; g.lineJoin = 'round'; g.strokeStyle = '#0c3044'; const tx = clamp(x, 40, this.w - 40), ty = y > 30 ? y - 13 : y + 23; g.strokeText(f.n, tx, ty); g.fillStyle = '#fff'; g.fillText(f.n, tx, ty); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Pals.wake(); }); addEventListener('pagehide', e => { if (!e.persisted) Pals.link?.send({ k: 'bye' }); });
 }
-LESSONS.push({ k: 'pals', g: 'For fun', n: 'Play with a friend', d: 'Two players in the same sky, with or without internet.', v: 98, secs: () => [
+LESSONS.push({ k: 'pals', g: 'For fun', n: 'Play with a friend', d: 'Two players in the same sky, with or without internet.', v: 99, secs: () => [
   ['With internet', 'Open the tablet, then Explore, and tap Play with a friend. One of you taps Make a room and reads out the 6 letters. The other types them and taps Join.'],
   ['Without internet', 'Put both devices in the same Wi-Fi or on the hotspot of one of them. It does not need internet. One taps Show my code, the other taps Scan a code and points the camera at it. Then swap: the first one scans the code of the second.'],
   ['What you see', 'Your friend\'s plane, pilot or car, with the name over it and how far away it is. The arrow at the edge of the screen shows the way. Your friend is on the map too.'],
   ['Meeting up', 'Land at the same airport, or tap Take me to my friend. It costs as much as a plane ticket, and your plane comes along.'],
   ['What stays yours', 'Each of you keeps your own airline, money, jobs and save. You cannot bump into each other or break each other\'s plane, so you can fly close together.'],
   ['Same sky', 'The time and the weather come from the one who made the room or showed the first code. The other planes in the air are different for each of you.'],
+  ['Normal speed', 'Faster time is switched off while you are connected, so that you stay together. It comes back when you play alone. For a long way, use Take me to my friend.'],
   ['Connection lost?', 'With a room code the game connects again by itself. After a scan, scan again. Do not leave the game for long: phones cut the connection.'],
   ['Real life', 'Pilots who fly side by side agree on everything before they start: who leads, how close they fly and where they meet if they lose each other.']] });
 PAGE.pals = LESSONS[LESSONS.length - 1];
