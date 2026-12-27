@@ -24,8 +24,8 @@ const Look = {
     P.each(z => { for (const s of [-1, 1]) { city.deco(.24, 2.35, 1.15, 0x8fc4dc, 318.95, .05, z + s * .62); city.deco(.32, .9, .06, 0xe9eef0, 318.85, .75, z + s * .16); } city.deco(.16, 2.7, 3, 0x35607d, 318.95, 0, z); city.deco(2.6, .22, 5.4, P.trim || 0xf2c200, 317.8, 2.95, z); for (const s of [-1, 1]) { city.deco(.5, .1, 2, 0x8a5a34, 318.2, .42, z + s * 6); city.deco(.4, .42, .12, 0x59646c, 318.2, 0, z + s * 6.8); city.deco(.4, .42, .12, 0x59646c, 318.2, 0, z + s * 5.2); } });
     const [y, w] = P.sign, h = w * .094; city.id++; city.put('box', 1.2, h + 1.2, w + 2, 0x0f2a3a, 314.6, y - h / 2 - .6, P.mid()); for (const s of [-1, 1]) city.put('box', 3.6, 1, 1, 0x59646c, 317, y - 1, P.mid() + s * w * .4); for (const s of [-1, 1]) if (y - h / 2 > P.y + 1) city.put('box', 1, y - h / 2 - P.y + 2, 1, 0x59646c, 319.4, P.y, P.mid() + s * w * .4); return P;
   },
-  tower(a, c) {
-    const [s, x, z, h, col, cab, roof] = Look.W[a.c] || Look.W.QGT, p = (sh, w, hh, d, cl, y, dx = 0, dz = 0, win) => c.put(sh, w, hh, d, cl, x + dx, y, z + dz, win); c.id++; let top = h + 8;
+  tower(a, c, T = Look.W) {
+    const [s, x, z, h, col, cab, roof] = T[a.c] || Look.W.QGT, p = (sh, w, hh, d, cl, y, dx = 0, dz = 0, win) => c.put(sh, w, hh, d, cl, x + dx, y, z + dz, win); c.id++; let top = h + 8;
     const glass = (w, y, sh = 'cyl') => { p(sh, w + 1.6, .8, w + 1.6, col, y); p(sh, w, 4.6, w, cab, y + .8); p(sh, w + 1.8, 1, w + 1.8, roof, y + 5.4); };
     if (s === 'light') { const n = Math.round(h / 7); for (let k = 0; k < n; k++) p('cyl', 12 - k * .8, h / n, 12 - k * .8, k % 2 ? col : 0xffffff, k * h / n); p('cyl', 13, 5, 13, cab, h); p('cone', 15, 6, 15, roof, h + 5); top = h + 12; }
     else if (s === 'square') { for (let k = 0; k * 8 < h; k++) p('box', 11, 8, 11, col, k * 8, 0, 0, k % 2 === 1); const y = Math.ceil(h / 8) * 8; p('box', 15, 1, 15, 0xf2f0ea, y); p('box', 13, 5, 13, cab, y + 1); p('pyr', 17, 8, 17, roof, y + 6); top = y + 15; }

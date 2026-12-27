@@ -180,10 +180,11 @@ const LESSONS = [
     ['Sandstorms', 'Rain does not reach the ground here, but it brings storms full of sand. You see less than a kilometre. The dust is lower than you think, so climb above it and wait, or use the landing needles.'],
     ['Bumpy afternoons', 'The sun heats the ground, and warm air rises in columns called thermals. Glider pilots love them. In an airliner they feel like potholes.'],
     ['Real life', 'On very hot days airlines sometimes leave people or bags behind, or wait for the evening. In June 2017 Phoenix in Arizona reached about 48 degrees, and dozens of flights of smaller jets were cancelled.']] },
-  { k: 'airports', g: 'Flying', n: 'Every airport is different', d: 'Learn to recognise each airport by its buildings.', v: 81, secs: () => [
+  { k: 'airports', g: 'Flying', n: 'Every airport is different', d: 'Learn to recognise each airport by its buildings.', v: 82, secs: () => [
     ['Terminals', 'Every airport has its own terminal. Whale International looks like a whale, Highmoor is a castle, Halfway Field is an ocean liner, and Goldplain is a red barn. A pilot who knows the building knows the airport.'],
     ['Towers', 'The controllers sit high up to see every plane on the ground. The tallest towers stand at the busiest airports.'],
-    ['Landmarks', `Look for the big landmark beside the runway. ${AIRPORTS.filter(a => Mark.M[a.c]).map(a => a.n + ': ' + Mark.M[a.c].n).join('. ')}.`],
+    ['Landmarks', `Look for the big landmark beside the runway. ${AIRPORTS.filter(a => Mark.M[a.c] && !a.strip).map(a => a.n + ': ' + Mark.M[a.c].n).join('. ')}.`],
+    ['Small fields', `Every strip has its own story too. ${AIRPORTS.filter(a => a.strip).map(a => a.n + ': ' + Mark.M[a.c].n).join('. ')}.`],
     ['Runway numbers', 'The big number at the end of a runway is its direction, without the last digit. Runway 09 points to 90 degrees, which is east. From the other end the same runway is 27.'],
     ['Crossing runways', 'Some airports have a second, shorter runway that crosses the first. When the wind blows hard from the side, pick the one that points into the wind. It is about 750 metres long, so leave it to small and medium planes.'],
     ['A taxiway to the end', 'At busy airports a long taxiway runs all the way to the start of the runway. You use the whole runway without turning round on it. Follow the green arrows as always.'],
