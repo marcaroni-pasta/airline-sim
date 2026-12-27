@@ -57,7 +57,7 @@ const Dares = {
 DARES.forEach((D, i) => { D.i = i; DRILLS['d-' + i] = { n: D.n, ap: D.ap, wx: D.wx, dare: D, go: s => Dares.go(D, s), st: Dares.steps(D) }; });
 Object.assign(UI.pages, {
   dares() {
-    const n = Dares.stars(S), cur = Missions.cur; UI.act = { x: () => UI.show('fly'), go: k => Learn.start('d-' + k) };
+    const n = Dares.stars(S), cur = Missions.cur; UI.act = { x: () => UI.show('more'), go: k => Learn.start('d-' + k) };
     return `<div class="sheet"><header><div><h2>Landing challenges</h2><p>${n} of ${Dares.all} stars. The planes are borrowed, so you can't lose anything. Each new star pays ${fmt(DARE.pay)}.</p></div><button data-a="x">Back</button></header><div>${cur ? '<p class="warnp">Finish or drop your job first.</p>' : ''}${DARES.map((D, i) => { const o = S.dare?.[i], lock = n < D.need; return `<div class="li ${lock ? 'lock' : ''}"><div><h3>${esc(D.n)}</h3><p>${esc(D.d)}</p><p>${esc(PLANES[D.pl].n)} at ${esc(AIRPORTS[D.ap].n)}</p></div><div class="pay">${lock ? '' : Dares.row(o?.s || 0)}${o ? `<small>best ${o.b} points</small>` : ''}</div><button class="${o?.s === 3 ? '' : 'go'}" data-a="go" data-v="${i}" ${lock || cur ? 'disabled' : ''}>${lock ? `Needs ${D.need} stars` : o ? 'Fly it again' : 'Start'}</button></div>`; }).join('')}</div></div>`;
   }
 });

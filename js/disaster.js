@@ -107,7 +107,7 @@ const Dis = {
 EMERG.forEach((E, i) => { E.i = i; DRILLS['e-' + i] = { n: E.n, ap: E.ap, dis: E, go: s => Dis.go(E, s), st: Dis.steps(E), target: Dis.target }; });
 Object.assign(UI.pages, {
   emerg() {
-    const n = Dis.stars(S), A = Dis.alarm, cur = Missions.cur; UI.act = { x: () => UI.show('fly'), go: k => Learn.start('e-' + k) };
+    const n = Dis.stars(S), A = Dis.alarm, cur = Missions.cur; UI.act = { x: () => UI.show('more'), go: k => Learn.start('e-' + k) };
     return `<div class="sheet"><header><div><h2>Emergencies</h2><p>${A ? `<b>Now: ${A.k === 'volc' ? 'the volcano is erupting' : 'a hurricane is over the sea'}.</b> ${A.done ? 'You already helped. Thank you.' : `Help in the next ${mmss(A.left)} for extra pay`}` : 'All quiet. You can practise any time'}</p></div><button data-a="x">Back</button></header><div><p>${n} of ${Dis.all} stars. You fly a borrowed rescue plane. Each new star pays ${fmt(DIS.star)}.</p>${cur ? '<p class="warnp">Finish or drop your job first.</p>' : ''}${EMERG.map((E, i) => { const o = S.dis?.[i], lock = n < E.need, hot = A?.k === E.k && !A.done; return `<div class="li ${lock ? 'lock' : ''}"><div><h3>${hot && !lock ? '<u class="lic hotl">Happening now</u> ' : ''}${esc(E.n)}</h3><p>${esc(E.d)}</p><p>${esc(PLANES[E.pl].n)}</p></div><div class="pay">${lock ? '' : Dares.row(o?.s || 0)}${o ? `<small>best ${o.b} points</small>` : ''}</div><button class="${hot || !o ? 'go' : ''}" data-a="go" data-v="${i}" ${lock || cur ? 'disabled' : ''}>${lock ? `Needs ${E.need} stars` : o ? 'Fly it again' : 'Start'}</button></div>`; }).join('')}</div></div>`;
   }
 });

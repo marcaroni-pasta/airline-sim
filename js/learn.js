@@ -35,7 +35,7 @@ const CONTROLS = () => {
     ['Helicopter: hover', T ? 'Hover button' : 'V', 'The stability system slows you down and holds you still.'],
     ['Rescue winch', 'Automatic', 'Hover close above the people and the winch operator does the rest. The round picture shows where they are. Needs a helicopter with a winch: every one except the R44.'],
     ['Faster time', T ? 'Time button' : 'C', 'Runs time 4 or 8 times faster while the autopilot cruises.'],
-    ['Tablet', T ? 'Menu button at the top right' : 'T or Escape, or the Menu button', 'The one menu for everything: Fly, Airline, My planes, Shop, Map, Flight school, Guidebook, Explore, Save and Settings. The world waits while it is open.'],
+    ['Tablet', T ? 'Menu button at the top right' : 'T or Escape, or the Menu button', 'The one menu for everything: Save, jobs, your planes, the shop, your airline, the map, lessons and settings. The world waits while it is open.'],
     ['Map and dispatch board', T ? 'Map and More buttons at the top' : 'M and N', 'Tap an airport on the map to set a marker.'],
     ['Emergency tow', T ? 'Button at the top left, tap twice' : 'H twice', 'Brings you and the plane back to the hangar for a fee.'],
     ['Finish a mission', T ? 'Finish button' : 'Enter', 'Stop at the end of the job, then claim your pay.']
@@ -64,14 +64,16 @@ const LESSONS = [
     ['5. Unload and get paid', `Deliver the load, clean the cabin after passengers, then finish the job (${hint('Enter', 'Finish')}).`],
     ['Forgot something?', `Open your tablet (${hint('T', 'Menu button')}) and tap Guidebook. Every lesson you finish adds a chapter to the guidebook, so you can read it again at any time.`],
     ['Next', 'Each new type of plane needs its own licence. The next chapter explains them.']] },
-  { k: 'tablet', g: 'Start here', n: 'Your tablet', d: 'One button opens everything. Where to find what.', v: 84, secs: () => [
-    ['One button', `${UI.touch ? 'Tap Menu at the top right' : 'Press T or Escape, or click Menu'}. The world stops while the tablet is open, also in the air. A number on an app means that something waits for you.`],
-    ['Fly', 'The dispatch board with your jobs, landing challenges, emergencies, the replay of your last landing, and the emergency tow.'],
-    ['Airline', 'Hire pilots, build hubs, pay bills and repairs in the airline office, read your reviews, and change your name and colours.'],
-    ['My planes and Shop', 'My planes is for the ones you own: choose which one to fly, upgrade it, paint it or sell it. Shop is for new things: planes, private strips and houses. Your path shows which plane comes next.'],
+  { k: 'tablet', g: 'Start here', n: 'Your tablet', d: 'One button opens everything. Where to find what.', v: 86, secs: () => [
+    ['One button', `${UI.touch ? 'Tap Menu at the top right' : 'Press T or Escape, or click Menu'}. The world stops while the tablet is open, also in the air. A red number on a button means that something waits for you.`],
+    ['Save', 'The big green button at the top saves your game at once. Wait for "Safe to close" before you close the game. There is a Save button on the game screen too.'],
+    ['Get a job', 'Opens the dispatch board. Pick a flight and earn money.'],
+    ['My planes and Shop', 'My planes is for the ones you own: choose which one to fly, fix it, paint it or sell it. Shop is for new things: planes, your own runway and houses.'],
+    ['My airline', 'Hire pilots, build plane parking, pay for repairs, see your stars, and change your name and colours.'],
     ['Map', 'Every airport, and the licences for new islands. The Map button on the screen opens a small map while you keep flying.'],
-    ['Explore', 'Call a car, drive for money, find sights, see your badges and take photos.'],
-    ['Save and Settings', 'Save now, copy a save code or go to the main menu. Settings has sound, controls and fullscreen.'],
+    ['Learn to fly', 'Flight school has lessons with a teacher. The guidebook explains how everything works.'],
+    ['Explore', 'Get a car, drive for money, find cool places, see your badges and take photos.'],
+    ['More', 'If you are stuck, tap "I am stuck" twice and you go home. Landing challenges, emergencies, your last landing, the save code for another device and the main menu are here too. Settings is at the top right of the tablet.'],
     ['Real life', 'Airline pilots carry a tablet too. It is called an electronic flight bag, and it replaced a case with about 18 kilograms of paper maps and manuals.']] },
   { k: 'radio', g: 'Start here', n: 'Learning on the radio', d: 'How your instructor explains each step.', v: 23, secs: () => [
     ['The radio', 'In every practice flight your instructor talks to you on the radio. The box in the corner shows the next step and a live number to watch.'],
@@ -267,7 +269,7 @@ const LESSONS = [
     ['Sleeping', 'Stand beside the bed to sleep until morning. A new day begins, so the daily bills are paid as well.'],
     ['Getting back', 'The post box by the road is the taxi stop. A taxi brings you back to your plane if it is on the same island.']] },
   { k: 'emerg', g: 'When things go wrong', n: 'Volcano and hurricane', d: 'Disasters that happen by themselves, and how you can help.', v: 55, secs: () => [
-    ['When it happens', 'Every few minutes the volcano erupts or a hurricane forms over the sea. A siren tells you. Open Fly on the tablet and tap Emergencies. A borrowed rescue plane is waiting. Helping during a real emergency pays extra. You can also practise at any time.'],
+    ['When it happens', 'Every few minutes the volcano erupts or a hurricane forms over the sea. A siren tells you. Open More on the tablet and tap Emergencies. A borrowed rescue plane is waiting. Helping during a real emergency pays extra. You can also practise at any time.'],
     ['Evacuation', 'People run to your plane while rocks fall around you. Every person counts, but the longer you wait, the closer the rocks land. You decide when to go. Then fly around or below the dark clouds and land at Ashfield.'],
     ['Why ash is dangerous', 'Volcanic ash is powdered rock. It melts inside a hot engine and sticks to the blades, so the engine loses power. In 1982 a Boeing 747 lost all four engines that way. The crew glided out of the cloud and started them again.'],
     ['Into the hurricane', 'The wind runs in a circle around the eye and is strongest in the wall of cloud beside it. It pushes you sideways, so turn the nose into the wind and look at the marker. Hold your height with small, calm movements. Inside the eye it is suddenly quiet.'],
@@ -284,7 +286,7 @@ const LESSONS = [
     ['Two runways', 'If you land on the far runway, follow the green arrows home. They cross between the runways and then the first runway. Real pilots need permission for every runway they cross. At an airport this big, the taxi can take longer than a short flight.'],
     ['Private strips', `A strip belongs to somebody, often a farmer. It has soft ground, a narrow runway and no tower. Look and listen, then go when it is clear. Only planes up to ${Strip.max({ strip: 1, i: -1 })} tonnes fit. A heavier one leaves ruts, and you pay to repair them.`],
     ['Landing on a short strip', 'Fly slowly with full flaps and aim for the very start of the runway. Metres behind you are no use. Real bush pilots say the same.'],
-    ['Your own strip', 'Talk to the owner beside the barn, or open Shop on the tablet and tap Private strips. You get free landings, room for two more planes and rent from visitors. Later you can add lights and pave the runway.'],
+    ['Your own strip', 'Talk to the owner beside the barn, or open Shop on the tablet and tap My own runway. You get free landings, room for two more planes and rent from visitors. Later you can add lights and pave the runway.'],
     ['Real life', 'The United States alone has thousands of private runways. Most are grass, and many belong to farms.']] },
   { k: 'crew', g: 'Running the airline', n: 'Hired pilots', d: 'Let your spare planes earn money.', v: 66, secs: () => [
     ['What they do', 'A hired pilot flies one of the planes you are not using, back and forth between two airports. They fly while you play, and the money comes in after every flight.'],
@@ -394,7 +396,7 @@ const LESSONS = [
     ['Your choice', 'Before each job you can walk round the plane and inspect the nose, both wings, the tail and the wheels, or skip it. The check earns nothing, but the autopilot stays locked without it.'],
     ['What it finds', 'Any fault on a part you inspect. Many can be seen: puddles, ribbons, soot, frost or a bent panel.'],
     ['Fix it or risk it', 'Fixing on the ground is cheap. A fault you leave gets more likely to fail on every flight, and the repair then costs more.'],
-    ['Broken stays broken', 'A part that has failed stays broken after you land, also when you save and come back. It fails again on every flight until you repair it: in the report after landing, or later in the airline office (Airline on the tablet). If you are short of cash, you can tape it up for free. Tape holds on about two flights out of three. Maintenance repairs everything, and if you cannot pay the whole bill, the rest goes on your bank loan. Hired pilots refuse a broken plane.'],
+    ['Broken stays broken', 'A part that has failed stays broken after you land, also when you save and come back. It fails again on every flight until you repair it: in the report after landing, or later in the airline office (My airline on the tablet, then Money and repairs). If you are short of cash, you can tape it up for free. Tape holds on about two flights out of three. Maintenance repairs everything, and if you cannot pay the whole bill, the rest goes on your bank loan. Hired pilots refuse a broken plane.'],
     ['Maintenance', 'Open Airline on the tablet, then Airline office. It clears every fault. The longer you wait, the more faults appear, and after 10 flights the plane is grounded.'],
     ['Real life', 'Pilots do this walk-round before every flight. Airliners also get bigger checks after set numbers of flying hours.']] },
   { k: 'hangar', g: 'Running the airline', n: 'Planes, upgrades and paint', d: 'How to buy, improve and paint planes, and fly several of one type.', v: 85, secs: () => [
