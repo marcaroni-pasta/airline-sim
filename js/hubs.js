@@ -31,7 +31,7 @@ const Hub = {
   idle: isl => Hub.at(isl) ? Biz.owned().filter(i => i !== S.act && !Crew.used(i)?.on && !PLANES[i].heli && !PLANES[i].sea && PLANES[i].span < 72) : [],
   show() {
     const isl = TRAFFIC.isl; if (isl < 0 || G.sandbox || G.mode === 'menu') return; const all = Hub.idle(isl), home = all.filter(i => S.own[i].hb === isl), L = home.length ? home : all.filter(i => !(S.own[i].hb >= 0)), H = Object.keys(Hub.L).map(Number).filter(i => Hub.at(i)), n = home.length ? 0 : H.indexOf(isl);
-    TRAFFIC.aps(isl).filter(a => a.len >= 650).slice(0, 2).forEach((a, k) => { const p = L[(n * 2 + k) % Math.max(1, L.length)]; if (p == null || k && L.length < 2 || TRAFFIC.list.some(t => t.mine && (t.id === p || t.a === a)) || TRAFFIC.Q.some(q => q.mine && (q.p === p || q.a === a))) return; const s = [2, 1, 0].find(s => !TRAFFIC.taken(a, s)); if (s != null) TRAFFIC.Q.push({ a, st: 'park', stand: s, wait: 1e9, mine: 1, p }); });
+    TRAFFIC.aps(isl).filter(a => a.len >= 650).slice(0, 2).forEach((a, k) => { const p = L[(n * 2 + k) % Math.max(1, L.length)]; if (p == null || k && L.length < 2 || TRAFFIC.list.some(t => t.mine && (t.id === p || t.a === a)) || TRAFFIC.Q.some(q => q.mine && (q.p === p || q.a === a))) return; const s = [2, 1, 0].find(s => s < Lay.st(a).length && !TRAFFIC.taken(a, s)); if (s != null) TRAFFIC.Q.push({ a, st: 'park', stand: s, wait: 1e9, mine: 1, p }); });
   }
 };
 const hasT = (m, k) => !!m.T?.[k];

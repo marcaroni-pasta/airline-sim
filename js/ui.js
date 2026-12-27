@@ -50,7 +50,7 @@ const UI = {
   /* ---- screens ---- */
   stuck() { const e = document.createElement('div'); e.className = 'stuck'; e.innerHTML = '<p><b>The game has a problem</b>Your airline is saved. Start the game again to go on from there.</p><button>Start again</button>'; e.lastChild.onclick = () => location.reload(); const t = UI.fault(); if (t) { const p = document.createElement('p'), b = document.createElement('button'); p.style.cssText = 'font-size:13px;max-width:640px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text'; p.textContent = t; b.textContent = 'Copy the fault text'; b.onclick = () => UI.copyFault(b); e.append(p, b); } document.body.append(e); },
   /* the last fault that stopped the game, as text to send to the makers */
-  fault() { try { return localStorage.getItem('airline-err') || ''; } catch { return ''; } },
+  fault() { try { return [localStorage.getItem('airline-err')].filter(q => q && (!/^Version/.test(q) || q.startsWith(VERSION + ','))).join('\n'); } catch { return ''; } },
   async copyFault(b) { try { await navigator.clipboard.writeText(UI.fault()); b.textContent = 'Copied'; } catch { b.textContent = 'Hold a finger on the text to copy it'; } },
   broke() { UI.scr = null; G.paused = false; const e = $('screen'); e.hidden = true; e.innerHTML = ''; document.body.classList.remove('scr'); if (G.mode === 'menu') UI.show(Store.all().some(Boolean) && slot >= 0 ? 'main' : 'slots'); else UI.tracker(); },
   show(n, arg) { if (G.drill && n === 'sandbox') n = 'drill'; if ((n === 'board' || n === 'office' || n === 'plan') && Learn.first()) n = 'school';
