@@ -397,9 +397,12 @@ const LESSONS = [
     ['Broken stays broken', 'A part that has failed stays broken after you land, also when you save and come back. It fails again on every flight until you repair it: in the report after landing, or later in the airline office (Airline on the tablet). If you are short of cash, you can tape it up for free. Tape holds on about two flights out of three. Maintenance repairs everything, and if you cannot pay the whole bill, the rest goes on your bank loan. Hired pilots refuse a broken plane.'],
     ['Maintenance', 'Open Airline on the tablet, then Airline office. It clears every fault. The longer you wait, the more faults appear, and after 10 flights the plane is grounded.'],
     ['Real life', 'Pilots do this walk-round before every flight. Airliners also get bigger checks after set numbers of flying hours.']] },
-  { k: 'hangar', g: 'Running the airline', n: 'Planes, upgrades and paint', d: 'How to buy, improve and paint planes.', v: 68, secs: () => [
+  { k: 'hangar', g: 'Running the airline', n: 'Planes, upgrades and paint', d: 'How to buy, improve and paint planes, and fly several of one type.', v: 85, secs: () => [
     ['Buying', `There are ${PLANES.length} real aircraft. Choose a path in the plane shop: airliners, bush and water, private jets, cargo, military or helicopters. A plane opens when you have fully upgraded the one before it on its path. The first steps take a few jobs each, and the big jets take real saving up. You can switch paths at any time.`],
     ['Upgrades', 'Each plane has four parts to improve: engine, wings, fuel tank and brakes, three stars each.'],
+    ['Several of the same type', 'Open Shop, then Plane shop, and buy a type you already own again. Or tap Buy another under My planes. Each one has its own upgrades, fuel, wear, faults, paint and pilot, and needs its own parking space.'],
+    ['Names and homes', 'Under My planes you can give each plane a name and choose the hub where it parks when nobody flies it.'],
+    ['Why airlines do this', 'Ryanair flies hundreds of Boeing 737s and almost nothing else. With one type, every pilot can fly every plane, and mechanics need only one set of spare parts.'],
     ['Selling', 'You get 75% of the price back.'],
     ['Paint', 'Tap Livery to change the colours. Real-life colours, The Lemon and The Whale work on every plane.'],
     ['Types', Object.entries(TYPES).map(([k, t]) => `${t[0]}: ${PLANES.filter(p => p.type === k).length}`).join('. ') + '.']] },

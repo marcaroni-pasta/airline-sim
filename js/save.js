@@ -40,7 +40,7 @@ const Store = {
   same: (a, b) => !!a && !!b && (a.id && b.id ? a.id === b.id : a.name === b.name && a.c1 === b.c1),
   keep(s) { if (!s?.name || !((s.secs || 0) > 60 || s.done?.length)) return; const c = JSON.parse(JSON.stringify(s)); delete c.fly; let L = Store.old(); if (L.some(o => Store.same(o, c) && o.last === c.last)) return; L.unshift(c); let n = 0; L = L.filter(o => !Store.same(o, c) || ++n <= 3).slice(0, 8); try { localStorage.setItem(KEY + '-old', JSON.stringify(L)); } catch { } },
   free: () => Array.from({ length: SLOTS }, (_, i) => i).find(i => !Store.all()[i]),
-  line: s => `${fmt(s.cash)}, ${plural(Object.values(s.own || {}).filter(Boolean).length, 'plane')}, ${plural(s.done?.length || 0, 'mission')}`,
+  line: s => `${fmt(s.cash)}, ${plural(Fleet.size(s), 'plane')}, ${plural(s.done?.length || 0, 'mission')}`,
   when: s => { const d = new Date(s.last || 0); return s.last ? `${d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : 'unknown time'; }
 };
 /* Safari throws away what a page inside another page has stored as soon as Safari is closed */
@@ -62,7 +62,7 @@ const Flight = {
   waits: s => { const F = s?.fly; return F && F.act === s.act && s.own[F.act] && (F.air || F.M) ? F : null; },
   title(F) { const m = F.M; return [F.air ? 'In the air' : m ? 'Job in progress' : '', m ? mName(m.m) : ''].filter(Boolean).join(': '); },
   back(F) {
-    const s = G.ship, V = a => V3(a[0], a[1], a[2]); if (!s || F.act !== S.act || s.p.i !== F.act || !AIRPORTS[F.ap] || ![...F.p, ...F.q, ...F.vel].every(Number.isFinite)) return false; S.ap = F.ap; const p = V(F.p), near = nearestAirport(p.x, p.z); streamNow(near.a); streamAirports(p.x, p.z, true);
+    const s = G.ship, V = a => V3(a[0], a[1], a[2]); if (!s || F.act !== S.act || s.p !== PLANES[F.act] || !AIRPORTS[F.ap] || ![...F.p, ...F.q, ...F.vel].every(Number.isFinite)) return false; S.ap = F.ap; const p = V(F.p), near = nearestAirport(p.x, p.z); streamNow(near.a); streamAirports(p.x, p.z, true);
     s.place(p.x, p.y, p.z, 0); s.q.set(...F.q).normalize(); s.axes(); s.vel.copy(V(F.vel)); for (const k of Flight.K) if (F[k] !== undefined && F[k] !== null) s[k] = F[k]; s.fuel = Math.min(s.cap, s.fuel); s.air = s.onGround ? 0 : 8; s.touched = F.touched; s.bills = F.bills || []; Object.assign(s.fx, F.fx); s.legs.h = s.heading; s.gn = groundAt(p.x, p.z);
     const own = S.own[S.act], ref = (i, f) => own.flt?.[i] || f; s.fl = F.fl.filter(e => FK[e.k]).map(e => ({ f: ref(e.f, { k: e.k, at: e.at, n: e.n }), d: FK[e.k], t: e.t, kill: e.kill, side: e.side, pow: e.pow }));
     if (F.cut) { s.cutW = F.cut; for (const [k, sd] of [['L', -1], ['R', 1]]) if (F.cut[k]) disposeTree(Wreck.cut(s.model, s.p, F.cut[k] === 2 ? 'half' : 'tip', sd)); for (const k of ['fin', 'stab']) if (F.cut[k]) disposeTree(Wreck.cut(s.model, s.p, k, s.fl.find(e => e.d.k === k)?.side || 1)); Wreck.apply(s); }
@@ -78,14 +78,14 @@ const Flight = {
   hot(H) { const A = Store.all(); let n = 0; for (let i = 0; i < SLOTS; i++) { const s = H.all?.[i]; if (s?.name && (s.last || 0) > (A[i]?.last || 0)) { A[i] = s; n++; } } if (n) Store.put(); },
   after(H) { try { window.claude?.hot?.snapshot(() => { Game.auto(); return JSON.parse(JSON.stringify({ all: Store.mem, id: S?.id || null, play: G.mode !== 'menu' && !G.sandbox })); }); } catch { } if (H.play && H.id && S?.id === H.id) { Game.play(); if (!UI.scr) UI.show('pause'); UI.toast('The game was updated. You are still where you were', 'good'); } },
   /* back in this tab: did another one save in the meantime? */
-  look() { if (!S || slot < 0 || G.sandbox) return; const n = Store.newer(slot); if (!n) return; if (G.mode !== 'menu') return Game.clash(n); Store.all()[slot] = n; Store.seen[slot] = n.last; if (UI.scr === 'main') Game.open(slot); else S = n; },
+  look() { if (!S || slot < 0 || G.sandbox) return; const n = Store.newer(slot); if (!n) return; if (G.mode !== 'menu') return Game.clash(n); Store.all()[slot] = n; Store.seen[slot] = n.last; if (UI.scr === 'main') Game.open(slot); else S = Fleet.open(n); },
   /* after Play: carry on where the save was made */
   go() { const F = S.fly; if (!F) return false; const ap = S.ap; S.fly = null; let ok = false; try { ok = Flight.back(F); } catch (e) { console.error(e); } if (!ok) { S.ap = ap; Auto.on = false; Missions.clear(); Game.spawnShip(); Game.toFoot(); return false; } S.fly = F; if (F.air || F.M) UI.toast(F.air ? 'You are back in your flight' : 'You are back in your job', 'good'); return true; }
 };
 
 /* text codes */
 const Code = {
-  make: s => { const c = { ...s }; delete c.fly; return btoa(unescape(encodeURIComponent(JSON.stringify(c)))); },
+  make: s => { const c = Fleet.pack(s); delete c.fly; return btoa(unescape(encodeURIComponent(JSON.stringify(c)))); },
   read(t) { const s = JSON.parse(decodeURIComponent(escape(atob(String(t).replace(/[^A-Za-z0-9+/=]/g, ''))))), c = UI.clean(s); c.last = Number.isFinite(+s.last) ? Math.min(+s.last, Date.now()) : 0; if (/^[a-z0-9]{6,20}$/.test(s.id || '')) c.id = s.id; c.secs = Number.isFinite(+s.secs) ? clamp(+s.secs, 0, 1e9) : 0; return c; },
   twin(c) { const A = Store.all(); let j = A.findIndex(s => s && s.id && s.id === c.id); if (j < 0) j = A.findIndex(s => Store.same(s, c)); return j; },
   async copy() { Game.save(); const t = Code.make(S); try { await navigator.clipboard.writeText(t); Code.last = Date.now(); UI.toast(`Code copied: ${Store.line(S)}`, 'good'); return true; } catch { UI.show('code', { out: t }); return false; } },

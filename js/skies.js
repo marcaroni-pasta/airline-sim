@@ -16,7 +16,7 @@ const TRAFFIC = {
   },
   make(o) {
     const a = o.a, i = TRAFFIC.n++, F = o.crew || o.mine ? [S.name, S.c1, S.c2] : FLEET[(i * 4 + 1 + (TRAFFIC.isl > 0 ? TRAFFIC.isl : 0)) % FLEET.length], K = a ? TRAFFIC.kinds(a) : TRAFFIC.huge, p = PLANES[o.p ?? K[Math.floor(Math.random() * K.length)]], m = buildPlane(p, { cols: [F[1], F[2]], name: F[0], liv: o.crew || o.mine ? S.own[o.p]?.liv || 0 : i % 4 }); m.rotation.order = 'YXZ'; scene.add(m);
-    const t = { p, m, F, hs: p.span / 2, alive: true, a, st: o.st, stand: o.stand ?? -1, pos: V3(0, -500, 0), prev: null, vel: V3(), hdg: 0, v: 0, vy: 0, pitch: 0, bank: 0, wait: o.wait || 0, crew: o.crew, mine: o.mine, call: o.crew ? `${F[0]} ${2 + S.crew.indexOf(o.crew)}` : `${F[0]} ${100 + Math.floor(Math.random() * 890)}`, from: a?.i ?? -1, to: -1, gear: 1, flown: 0 };
+    const t = { p, id: o.p, m, F, hs: p.span / 2, alive: true, a, st: o.st, stand: o.stand ?? -1, pos: V3(0, -500, 0), prev: null, vel: V3(), hdg: 0, v: 0, vy: 0, pitch: 0, bank: 0, wait: o.wait || 0, crew: o.crew, mine: o.mine, call: o.crew ? `${F[0]} ${2 + S.crew.indexOf(o.crew)}` : `${F[0]} ${100 + Math.floor(Math.random() * 890)}`, from: a?.i ?? -1, to: -1, gear: 1, flown: 0 };
     if (o.st === 'park') TRAFFIC.park(t); else if (o.st === 'high') TRAFFIC.over(t, o.k); else TRAFFIC.arrive(t, a, Math.random() * 1400); TRAFFIC.list.push(t); TRAFFIC.place(t, 0); return t;
   },
   taken: (a, k, me) => TRAFFIC.list.some(t => t !== me && t.alive && t.a === a && t.stand === k) || TRAFFIC.Q.some(q => q.a === a && q.stand === k),
@@ -77,8 +77,8 @@ const TRAFFIC = {
     Wreck.tick(dt);
     if ((TRAFFIC.qt = (TRAFFIC.qt || 0) - dt) < 0 && TRAFFIC.Q.length && G.mode !== 'menu' || G.mode === 'menu' && TRAFFIC.Q.length && TRAFFIC.list.length < 3) { TRAFFIC.qt = .35; TRAFFIC.make(TRAFFIC.Q.shift()); } const n = Math.max(1, Math.ceil(dt / .08));
     for (const t of [...TRAFFIC.list]) {
-      if (t.mine && (S.act === t.p.i || !S.own[t.p.i] || Crew.used(t.p.i)?.on || G.sandbox)) { TRAFFIC.drop(t); continue; }
-      if (t.crew && (!t.crew.on || t.crew.p !== t.p.i) && t.st === 'park' && !t.keep) { TRAFFIC.drop(t); continue; }
+      if (t.mine && (S.act === t.id || !S.own[t.id] || Crew.used(t.id)?.on || G.sandbox)) { TRAFFIC.drop(t); continue; }
+      if (t.crew && (!t.crew.on || t.crew.p !== t.id) && t.st === 'park' && !t.keep) { TRAFFIC.drop(t); continue; }
       if (!t.alive) { if (t.wreck) { t.wreck(dt); } t.dead -= dt; if (t.dead < 0) { const A = TRAFFIC.aps(TRAFFIC.isl); t.end?.(); t.end = null; Wreck.heal(t.m); t.torn = 0; t.pitch = 0; t.alive = true; t.wreck = null; t.m.visible = true; if (A.length) TRAFFIC.arrive(t, pick(A)); else TRAFFIC.drop(t); } continue; }
       for (let k = 0; k < n && t.m; k++) TRAFFIC.step(t, dt / n); if (!t.m) continue; TRAFFIC.place(t, dt); if (ship && !G.crash && !ship.dead) TRAFFIC.meet(t, ship);
     }

@@ -14,7 +14,7 @@ const PATHS = {
 const Path = {
   of: i => Object.keys(PATHS).find(k => PATHS[k].L.includes(i)) || 'air',
   cur() { if (S.path && PATHS[S.path]) return S.path; const L = Biz.owned().filter(i => i); return L.length ? Path.of(L.sort((a, b) => PLANES[b].price - PLANES[a].price)[0]) : 'air'; },
-  done: i => Game.full(S.own[i]) || !!S.sold?.[i],
+  done: i => Fleet.full(i) || !!S.sold?.[i],
   /* what to do next to get plane i: { buy } or { up: the owned plane to finish first } */
   way(i) {
     const M = {}, cost = j => { if (M[j]) return M[j]; const p = PLANES[j], o = S.own[j]; if (o) return M[j] = { c: [0, 1, 2, 3].reduce((a, k) => { for (let s = o.s[k]; s < MAX_STAR; s++) a += upCost(p, s); return a; }, 0), up: j }; if (Game.ready(j)) return M[j] = { c: p.price + p.upTotal, buy: j }; M[j] = { c: 1e15 }; const L = FROM[j].map(q => [cost(q), q]).sort((x, y) => x[0].c - y[0].c)[0]; return M[j] = { ...L[0], c: L[0].c + p.price + p.upTotal, for: L[0].up === L[1] ? j : L[0].for }; };
