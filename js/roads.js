@@ -28,7 +28,7 @@ class Skin {
   }
   /* cuts a piece smaller where the ground would come through it. g: height of the surface at a point, or null */
   static drape(a, b, c, d, g, put, n = 0) {
-    const mid = (u, v) => { const x = (u[0] + v[0]) / 2, z = (u[2] + v[2]) / 2, y = (u[1] + v[1]) / 2, t = g(x, z) ?? y; return [x, Math.max(y, t), z, t - y]; }, m = mid(a, d), n1 = mid(b, c); if (n1[1] > m[1]) { m[1] = n1[1]; m[3] = Math.max(m[3], n1[3]); } const ab = mid(a, b), cd = mid(c, d), ac = mid(a, c), bd = mid(b, d); if (n > 3 || Math.max(m[3], ab[3], cd[3], ac[3], bd[3]) < .07) return put([a, b, c, d]);
+    const mid = (u, v) => { const x = (u[0] + v[0]) / 2, z = (u[2] + v[2]) / 2, y = (u[1] + v[1]) / 2, t = g(x, z) ?? y; return [x, Math.max(y, t), z, t - y]; }, m = mid(a, d), n1 = mid(b, c); if (n1[1] > m[1]) { m[1] = n1[1]; m[3] = Math.max(m[3], n1[3]); } const ab = mid(a, b), cd = mid(c, d), ac = mid(a, c), bd = mid(b, d); if (n > 3 || Math.max(m[3], ab[3], cd[3], ac[3], bd[3]) < .07) return put([a, b, c, d].map(p => p.slice(0, 3)));
     Skin.drape(a, ab, ac, m, g, put, n + 1); Skin.drape(ab, b, m, bd, g, put, n + 1); Skin.drape(ac, m, c, cd, g, put, n + 1); Skin.drape(m, bd, cd, d, g, put, n + 1);
   }
 }
