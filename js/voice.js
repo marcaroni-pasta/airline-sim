@@ -1,5 +1,5 @@
 'use strict';
-/* The cockpit voice: heights on the way down, V one and rotate on the way up, and warnings. The words always show on the screen (#cap).
+/* The cockpit voice: heights on the way down, V one and rotate on the way up, and warnings. The words show on the screen (#cap) only without sound.
    An Airbus talks and sounds like an Airbus, every other plane like a Boeing, and the copilot says rotate and positive climb (letters A, B, P in WORDS).
    They are recordings (js/words.js) played through the game's own sound. Never use speechSynthesis here: on iPhone and iPad it turns all other
    sound down while it talks (bugs.webkit.org 278598). */
@@ -15,9 +15,14 @@ const Voice = {
   hush() { if (!Voice.src) return; const [s, g] = Voice.src; Voice.src = null; try { g.gain.setTargetAtTime(0, AC.currentTime, .015); s.stop(AC.currentTime + .08); } catch { } },
   /* pri: 1 information, 2 caution, 3 danger. A danger cuts off everything else. show: other words for the screen */
   say(t, pri = 1, gap = 0, show = t) {
-    if (SET.voice === false) return; const now = performance.now(); if (gap && now - (Voice.last[t] || -1e9) < gap * 1000 || now < Voice.T && pri < Voice.pri) return; Voice.last[t] = now; Voice.pri = pri; Voice.T = now + Math.max(350 + show.length * 45, (Voice.word(t)?.[1] || 0) * 1000); Voice.log?.push(t);
-    const c = $('cap'); c.textContent = show; c.className = 'on p' + pri; clearTimeout(Voice.tm); Voice.tm = setTimeout(() => c.className = '', 900 + show.length * 45); if (!(SET.sfx > 0)) return;
-    if (Voice.play(t, pri > 1 ? 1.05 : .85)) return; if (pri === 3) [0, .16].forEach(d => SFX.tone(880, .12, .16, 'square', 660, d));
+    if (SET.voice === false) return; const now = performance.now(); if (gap && now - (Voice.last[t] || -1e9) < gap * 1000 || now < Voice.T && pri < Voice.pri) return;
+    /* nobody talks over anybody: a word waits until the last one is finished, only a danger cuts in. The newest waiting word wins, and one that waits too long is dropped */
+    if (now < Voice.T && !(pri === 3 && Voice.pri < 3)) { if (!Voice.next || pri >= Voice.next.pri) Voice.next = { a: [t, pri, gap, show], pri, s: G.ship, till: now + (/^[\dVR]/.test(t) ? 700 : 1500) }; return; }
+    Voice.next = null; Voice.last[t] = now; Voice.pri = pri; Voice.T = now + Math.max(350 + show.length * 45, (Voice.word(t)?.[1] || 0) * 1000 + 130); Voice.log?.push(t);
+    /* the words are on the screen only when nobody can hear them */
+    const c = $('cap'), loud = SET.sfx > 0 && AC?.state === 'running' && Voice.play(t, pri > 1 ? 1.05 : .85); clearTimeout(Voice.tm); if (loud) { c.className = ''; return; }
+    c.textContent = show; c.className = 'on p' + pri; Voice.tm = setTimeout(() => c.className = '', 900 + show.length * 45); if (!(SET.sfx > 0)) return;
+    if (pri === 3) [0, .16].forEach(d => SFX.tone(880, .12, .16, 'square', 660, d));
     if (pri < 3) SFX.tone(pri > 1 ? 740 : 1040, .1, .14, 'sine', 0, 0); if (pri === 2) SFX.tone(590, .14, .14, 'sine', 0, .13);
   },
   /* what is said at a height. In fog the last hundred feet before the decision have their own words */
@@ -27,7 +32,8 @@ const Voice = {
   },
   live() { const s = G.ship; return SET.voice !== false && G.mode === 'plane' && s && !s.dead && !G.crash && !G.ride && !G.bail && !s.ditch && !s.fx.dark && !Replay.on; },
   tick() {
-    Voice.load(); const s = G.ship; if (!Voice.live()) { Voice.h = 1e9; Voice.auto = false; return; } const p = s.p, air = !s.onGround, vy = s.vel.y, agl = s.agl, v = s.speed, line = /reg|biz|big|cargo/.test(p.type), fast = Auto.on && Auto.rate > 1, abus = Voice.bus(), m = SET.metric; if (Voice.auto && !Auto.on && air) Voice.say('Autopilot off', 2); Voice.auto = Auto.on;
+    Voice.load(); const s = G.ship; if (!Voice.live()) { Voice.next = null; Voice.h = 1e9; Voice.auto = false; return; } const p = s.p, air = !s.onGround, vy = s.vel.y, agl = s.agl, v = s.speed, line = /reg|biz|big|cargo/.test(p.type), fast = Auto.on && Auto.rate > 1, abus = Voice.bus(), m = SET.metric; if (Voice.auto && !Auto.on && air) Voice.say('Autopilot off', 2); Voice.auto = Auto.on;
+    const w8 = Voice.next, now = performance.now(); if (w8 && now >= Voice.T) { Voice.next = null; if (now < w8.till && w8.s === s) Voice.say(...w8.a); }
     if (s !== Voice.s) { Voice.s = s; Voice.said = {}; Voice.h = 1e9; }
     if (!air) { if (s.touched || v < 4) { if (v < 4) Voice.said = {}; } else if (!p.heli && s.gn?.type !== 'water' && s.thr > .5) { if (line && v > s.vr() * .92 && !Voice.said.v1) { Voice.said.v1 = 1; Voice.say('V one'); } if (v > s.vr() * .96 && !Voice.said.rot) { Voice.said.rot = 1; Voice.say('Rotate', 2); } } Voice.h = 0; return; }
     if (Voice.said.rot && !Voice.said.up && agl > 12 && vy > 1.5) { Voice.said.up = 1; Voice.say(p.fixed || !s.gear ? 'Positive climb' : 'Positive climb, gear up'); }
