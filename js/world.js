@@ -163,7 +163,7 @@ function buildSky() {
   })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   hemi = new THREE.HemisphereLight(0xffffff, 0x887766, 1); scene.add(hemi);
   sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.bias = -.00016; 
-  scene.add(sun, sun.target); Shade.init(); Shade.fit(1); // the sun first: the shader counts on it
+  scene.add(sun, sun.target); Shade.init(); Shade.split(); Shade.fit(1); // the sun first: the shader counts on it
   // clouds: camera-facing soft quads merged into one draw
   const P = [], C = [], n = 46, r = rng(5);
   for (let i = 0; i < n; i++) { const x = r() * 16000, y = 640 + r() * 520, z = r() * 16000, w = 190 + r() * 260; for (let k = 0; k < 7; k++) { const px = x + (r() - .5) * w * 2.4, py = y + (r() - .4) * w * .45, pz = z + (r() - .5) * w * 1.4, s = w * (.5 + r() * .7); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { P.push(px, py, pz); C.push(a, b, s); } } }
@@ -444,8 +444,21 @@ const Shade = {
   q: -1, k: 0, r: 0, x: new THREE.Vector3(), y: new THREE.Vector3(), t: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0),
   /* a second, small and sharp square for the player, the car and the plane. Its light is black: the shader uses only its shadows (gfx.js) */
   init() { const l = Shade.near = new THREE.DirectionalLight(0, 0), c = l.shadow.camera; l.shadow.bias = -.00015; l.shadow.mapSize.setScalar(1024); c.near = 20; Shade.n = 0; for (const s of [sun, l]) s.shadow.autoUpdate = false; scene.add(l, l.target); },
-  /* which of the two is drawn anew for this picture. Phones and tablets draw at most one */
-  turn(slow) { const n = Shade.n++, a = sun.shadow, b = Shade.near.shadow, two = Shade.near.castShadow; a.needsUpdate = !a.map || (LITE || slow ? n % (two ? 4 : 2) === 0 : true); b.needsUpdate = two && (!b.map || !LITE && !slow || n % 2 === 1); },
+  /* which of the two is drawn anew for this picture. The sharp one holds the plane, the car and the player: always, or their shadows would jump back and forth while they move.
+     The wide one holds the town and the hills. Phones, tablets and slow computers draw it only when it has to move, when something drives about in it, or four times a second */
+  turn() {
+    const n = ++Shade.n, a = sun.shadow, two = Shade.near.castShadow; Shade.near.shadow.needsUpdate = two; if (!(Shade.lazy = two && (LITE || PERF.k > 0))) { Shade.c = null; a.needsUpdate = true; return; }
+    const c = Shade.c ||= { t: V3(), d: V3(), r: 0, n: -99, p: new WeakMap() }, fast = c.fast = []; let go = false; for (const m of [...TRAFFIC.list.map(t => t.alive && t.m), Pals.pl, Pals.car, Pals.man]) if (m?.visible) { const q = c.p.get(m) || c.p.set(m, m.position.clone()).get(m), v = q.distanceTo(m.position); if (v > .25) fast.push(m); else if (v > .004 && m.position.distanceTo(c.t) < Shade.r * 1.5) go = true; q.copy(m.position); }
+    const age = n - c.n; if (a.map && c.r === Shade.r && age < 15 && (Mirror.see && Mirror.n % 2 || !(age > 1 && go) && !(age > 3 && (c.t.distanceTo(Shade.w) > Shade.r * .1 || c.d.distanceTo(Shade.wd) > .003)))) return; /* never in the same picture as the mirror on the water */ c.n = n; c.r = Shade.r; c.t.copy(Shade.w); c.d.copy(Shade.wd); a.needsUpdate = true;
+  },
+  /* whatever moves is left out of the wide one while that is drawn only now and then: its old shadow would stay behind on the road. Cars and people further off keep the soft dark patch under them */
+  split() {
+    const M = renderer.shadowMap, f = M.render.bind(M); M.render = (L, sc, cam) => {
+      if (!Shade.lazy || !sun.shadow.needsUpdate || M.autoUpdate === false || !L.includes(sun)) return f(L, sc, cam); const hid = [], hide = g => { if (g?.visible) { g.visible = false; hid.push(g); } };
+      if (G.mode === 'plane' || G.ship?.speed > .5) hide(G.ship?.model); hide(pilot); hide(G.car?.g); for (const A of live.values()) { hide(A.cars?.g); hide(Folk.sets.get(A.a.i)?.g); } for (const c of Rural.L) hide(c.g); Shade.c?.fast?.forEach(hide);
+      try { f([sun], sc, cam); } finally { for (const g of hid) g.visible = true; } f(L.filter(l => l !== sun), sc, cam);
+    };
+  },
   fit(k) {
     const q = SET.quality, S = sun.shadow, c = S.camera, n = [1024, LITE ? 1024 : 2048, 2048][q] || 1024; if (Shade.q !== q) { Shade.q = q; S.radius = [.4, LITE ? .4 : 1, 2][q] ?? 1; if (S.mapSize.x !== n) { S.mapSize.setScalar(n); if (S.map) { S.map.dispose(); S.map = null; } } }
     else if (k === Shade.k) return; Shade.k = k; const r = Shade.r = ([42, 130, 170][q] || 110) * k; c.left = c.bottom = -r; c.right = c.top = r; Shade.far = Math.max(420, r * 1.25); c.near = 20; c.far = Shade.far * 2.15; S.normalBias = r * 2 / n; c.updateProjectionMatrix();
@@ -455,9 +468,18 @@ const Shade = {
     const h = f.y - Math.max(0, terrainY(f.x, f.z)), was = Shade.k, hy = was > 1 ? .85 : 1; Shade.fit(h < 22 * hy ? 1 : h < 90 * hy ? 1.8 : h < 420 * hy ? 3 : 1);
     const { x, y, t, d, r } = Shade; camera.getWorldDirection(d); d.y = 0; const l = d.length(); t.copy(f); if (l > .05 && G.mode !== 'menu') t.addScaledVector(d, r * .5 / l);
     x.crossVectors(Shade.up, dir).normalize(); y.crossVectors(dir, x); // whole dots only, or the edges of the shadows would crawl while you move
-    const put = (L, r, far) => { const s = r * 2 / L.shadow.mapSize.x, a = t.dot(x), b = t.dot(y); t.addScaledVector(x, Math.round(a / s) * s - a).addScaledVector(y, Math.round(b / s) * s - b); L.target.position.copy(t); L.position.copy(t).addScaledVector(dir, far); };
-    put(sun, r, Shade.far); if (!Shade.near.castShadow) return; const N = Shade.near, R = G.mode === 'plane' && G.ship ? clamp(Math.ceil(Math.max(G.ship.p.len, G.ship.p.span || 0) * .75 / 4) * 4, 12, 44) : 11, c = N.shadow.camera; if (R !== Shade.R) { Shade.R = R; c.left = c.bottom = -R; c.right = c.top = R; c.far = 700; N.shadow.normalBias = R * 3.4 / 1024; c.updateProjectionMatrix(); } t.copy(f); put(N, R, 420);
+    const put = (L, r, far, free) => { const s = r * 2 / L.shadow.mapSize.x, a = t.dot(x), b = t.dot(y); if (!free) t.addScaledVector(x, Math.round(a / s) * s - a).addScaledVector(y, Math.round(b / s) * s - b); L.target.position.copy(t); L.position.copy(t).addScaledVector(dir, far); };
+    /* in a fast plane or a car the square travels with it, so its own shadow never swims */ const go = G.mode === 'plane' ? G.ship?.model : G.mode === 'foot' && G.car?.g; put(sun, r, Shade.far, !Shade.near.castShadow && go && (G.car || G.ship.speed > 15)); (Shade.w ||= V3()).copy(t); (Shade.wd ||= V3()).copy(dir); Shade.turn(); if (!Shade.near.castShadow) return; const N = Shade.near, R = G.mode === 'plane' && G.ship ? clamp(Math.ceil(Math.max(G.ship.p.len, G.ship.p.span || 0) * .75 / 4) * 4, 12, 44) : LITE ? 20 : 11, c = N.shadow.camera; if (R !== Shade.R) { Shade.R = R; c.left = c.bottom = -R; c.right = c.top = R; c.far = 700; N.shadow.normalBias = R * 3.4 / 1024; c.updateProjectionMatrix(); } t.copy(go ? go.position : f); put(N, R, 420, !!go);
   }
+};
+/* Things behind you are first sent to the graphics chip when you look at them. Turning round would then load a whole town in one go, so a few of them go along with every picture before that */
+const Warm = {
+  seen: new WeakSet(), Q: [], n: 0, on: [],
+  /* sets of copies (trees, cars, people) with nothing in them right now need no drawing at all. They are drawn once, to be ready */
+  idle(o) { if (!Warm.seen.has(o)) return Warm.seen.add(o); if (o.userData.idle || o.children.length) return; let v = o.visible; o.userData.idle = 1; Object.defineProperty(o, 'visible', { get: () => v && o.count > 0, set: x => { v = x; }, enumerable: true, configurable: true }); },
+  look() { scene.traverseVisible(o => { if (o.isInstancedMesh) return Warm.idle(o); if (!o.isMesh && !o.isPoints || !o.frustumCulled || !o.geometry || Warm.seen.has(o.geometry)) return; Warm.seen.add(o.geometry); Warm.Q.push(o); }); },
+  pre() { if (G.mode === 'menu') return; if (!(Warm.n++ % 40)) Warm.look(); let left = 24000; while (Warm.Q.length && left > 0 && Warm.on.length < 4) { const o = Warm.Q.shift(), g = o.geometry; if (!o.parent || !o.frustumCulled) continue; o.frustumCulled = false; Warm.on.push(o); left -= (g.attributes.position?.count || 0) + (o.material?.map ? 12000 : 0); } },
+  post() { for (const o of Warm.on) o.frustumCulled = true; Warm.on.length = 0; }
 };
 function updateWorld(dt, focus) {
   if (!W.freezeTime) W.t = (W.t + dt * 24 / 600) % 24;

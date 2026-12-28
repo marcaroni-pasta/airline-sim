@@ -96,8 +96,8 @@ const Game = {
   },
   /* from the pilot's seat the picture is drawn twice: first the world, then the plane around you on top. That keeps far islands sharp and near walls whole */
   draw() {
-    Riders.tick(); Aboard.tick(); Safe.run('dust', () => Motes.tick(Post.dt || 0)); const on = cockpit && cockpit.visible; if (!on) { camera.layers.enable(1); Post.world(); return; }
-    const bg = scene.background, au = renderer.shadowMap.autoUpdate, n = camera.near; camera.layers.set(0); Post.world();
+    Riders.tick(); Aboard.tick(); Safe.run('dust', () => Motes.tick(Post.dt || 0)); Safe.run('loading ahead', Warm.pre); const on = cockpit && cockpit.visible; if (!on) { camera.layers.enable(1); Post.world(); Warm.post(); return; }
+    const bg = scene.background, au = renderer.shadowMap.autoUpdate, n = camera.near; camera.layers.set(0); Post.world(); Warm.post();
     if (!((Game.lit = (Game.lit || 0) + 1) % 30) || Game.litS !== G.ship) { Game.litS = G.ship; scene.traverse(o => { if (o.isLight && !(o.layers.mask & 2)) o.layers.enable(1); }); } scene.background = null; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); camera.layers.set(1); camera.near = .035; camera.updateProjectionMatrix(); renderer.render(scene, camera);
     camera.near = n; camera.updateProjectionMatrix(); camera.layers.set(0); camera.layers.enable(1); scene.background = bg; renderer.autoClear = true; renderer.shadowMap.autoUpdate = au;
   },
@@ -186,7 +186,6 @@ function resize() { Fit.w = innerWidth; Fit.h = innerHeight; const w = innerWidt
 const PERF = {
   b: 1, up: 0, K: [1, .85, .7, .58], k: 0, n: 0, t: 0, bad: 0, was: 0, done: false, odd: 0,
   frame(ms) {
-    Shade.turn(PERF.k > 0);
     if (!UI.touch || PERF.done || document.hidden || G.mode === 'menu' || G.paused) { PERF.n = PERF.t = 0; return; } if (ms > 250) return;
     PERF.t += ms; if (++PERF.n < 90) return; const avg = PERF.t / PERF.n; PERF.n = PERF.t = 0;
     // Low on a phone starts with few pixels, and gets sharper once every picture is clearly in time
