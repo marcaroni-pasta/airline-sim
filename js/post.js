@@ -17,20 +17,21 @@ const HDR = {
   tick(dt) {
     if (!HDR.R) HDR.init(); HDR.cov.value = clamp(.18 + wxNow.dark * 1.1, 0, 1); HDR.cc.value.copy(clouds.material.uniforms.col.value).multiplyScalar(1.15); HDR.k.value = SET.quality > 0 ? 1 : 0; Gfx.U.gWet.value += (Math.min(1, wxNow.rain * 2.4) - Gfx.U.gWet.value) * (1 - Math.exp(-dt / (wxNow.rain > .1 ? 8 : 40)));
     // the lamp part stays even; the rest comes from the sky itself, so the total brightness is the same as before
-    const hi = hemi.intensity, up = (hemi.color.r * .3 + hemi.color.g * .59 + hemi.color.b * .11) * hi; hemi.intensity = hi * .4; HDR.t -= dt;
+    const hi = hemi.intensity, up = (hemi.color.r * .3 + hemi.color.g * .59 + hemi.color.b * .11) * hi; hemi.intensity = hi * .54; HDR.t -= dt;
     if (HDR.t <= 0 || W.flash > 0) { HDR.t = .5; const sh = HDR.L.sh.zero().coefficients, U = skyU, sd = U.sun.value, c = HDR.c; for (const d of HDR.dirs) { const y = Math.max(d.y, 0), s = Math.max(0, d.dot(sd)); c.lerpColors(U.bot.value, U.top.value, Math.pow(y, .55)); const g = Math.pow(s, 6) * .5 + Math.pow(s, 60) * 2; c.r += U.glow.value.r * g; c.g += U.glow.value.g * g; c.b += U.glow.value.b * g; const l = c.r * .3 + c.g * .59 + c.b * .11; c.r += (l - c.r) * .45; c.g += (l - c.g) * .45; c.b += (l - c.b) * .45; if (d.y < 0) c.multiplyScalar(.42); THREE.SphericalHarmonics3.getBasisAt(d, HDR.B); for (let k = 0; k < 9; k++) { sh[k].x += c.r * HDR.B[k]; sh[k].y += c.g * HDR.B[k]; sh[k].z += c.b * HDR.B[k]; } }
       HDR.L.sh.scale(4 * Math.PI / HDR.dirs.length); const e = HDR.L.sh.getIrradianceAt(V3(0, 1, 0), V3()); HDR.up = Math.max(.001, e.x * .3 + e.y * .59 + e.z * .11);
       if (SET.quality > 0) { const o = renderer.getRenderTarget(), ac = renderer.autoClear; renderer.setRenderTarget(HDR.R); renderer.render(HDR.S, HDR.cam); renderer.setRenderTarget(o); renderer.autoClear = ac; } }
-    HDR.L.intensity = up * .6 / HDR.up;
+    HDR.L.intensity = up * .8 / HDR.up;
   }
 };
 /* Light effects on the finished picture, and the mirror on the water. The picture is first drawn into a texture that also remembers how far away everything is.
-   High: everything. Medium: a smaller mirror every second frame and no contact shading. Low: none of this, the picture goes straight to the screen.
+   High: everything. Medium: a smaller mirror every second frame and coarser contact shading. Low: none of this, the picture goes straight to the screen.
    eco goes up by itself when a device is too slow: 1 = no mirror, 2 = nothing. */
 const Post = {
   eco: 0, m4: new THREE.Matrix4(), inv: new THREE.Matrix4(), was: new THREE.Matrix4(), v: new THREE.Vector4(), s: new THREE.Vector2(),
   U: { tC: { value: null }, tD: { value: null }, tB: { value: null }, tR: { value: null }, tA: { value: null }, px: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, inv: { value: new THREE.Matrix4() }, was: { value: new THREE.Matrix4() }, sunP: { value: new THREE.Vector3() }, blur: { value: 0 }, own: { value: 0 }, dir: { value: new THREE.Vector2() }, tone: { value: new THREE.Vector3() }, sunC: { value: new THREE.Color() }, ao: { value: 0 }, t: { value: 0 }, tan: { value: new THREE.Vector2() } },
   on: () => SET.quality > 0 && Post.eco < 2 && !Post.bad && renderer.capabilities.isWebGL2,
+  aoOn: () => SET.quality > 0 && Post.eco < 1,
   /* a texture to draw in that keeps the colours exactly as on the screen */
   rt(w, h, o = {}) { const r = new THREE.WebGLRenderTarget(w, h, Object.assign({ depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }, o)); if (o.screen) { r.isXRRenderTarget = true; r.texture.colorSpace = THREE.SRGBColorSpace; r.texture.internalFormat = 'RGBA8'; } return r; },
   init() {
@@ -45,22 +46,22 @@ const Post = {
       rays: mk('void main(){ vec2 d = (sunP.xy - u) / 18.; float a = 0., w = 1., n = 0.; vec2 p = u + d * ign(gl_FragCoord.xy); for (int i = 0; i < 18; i++) { a += texture(tB, clamp(p, 0., 1.)).a * w; n += w; w *= .94; p += d; } a /= n; float r = length((u - sunP.xy) * vec2(px.y / px.x, 1.)); o = vec4(a * a * exp(-r * 1.7) * sunP.z); }'),
       // contact shading: corners and gaps get less light from the sky
       ao: mk(`vec3 at(vec2 p){ float d = dist(p); return vec3((p * 2. - 1.) * tan * d, -d); }
-        void main(){ vec3 P = at(u); float D = -P.z; if (D > 420.) { o = vec4(1.); return; } vec3 n = normalize(cross(dFdx(P), dFdy(P))); float R = clamp(D * .035, .35, 5.), a = ign(gl_FragCoord.xy) * 6.283, s = 0.; for (int i = 0; i < 10; i++) { float r = (float(i) + .5) / 10.; a += 2.4; vec2 q = u + vec2(cos(a), sin(a)) * r * R / (D * tan * 2.); vec3 v = at(q) - P; float l = length(v); s += max(0., dot(v, n) / (l + .001) - .15) * smoothstep(R * 1.6, R * .3, l); } o = vec4(clamp(1. - s * .2, 0., 1.)); }`),
+        void main(){ vec2 u0 = u + px * .5; /* the middle of a dot, not the seam between two */ vec3 P = at(u0); float D = -P.z; if (D > 420.) { o = vec4(1.); return; } vec3 n = normalize(cross(dFdx(P), dFdy(P))); float R = clamp(D * .035, .35, 5.), a = ign(gl_FragCoord.xy) * 6.283, s = 0.; for (int i = 0; i < AN; i++) { float r = (float(i) + .5) / float(AN); a += 2.4; vec2 q = u0 + vec2(cos(a), sin(a)) * r * R / (D * tan * 2.); vec3 v = at(q) - P; float l = length(v); s += max(0., dot(v, n) / (l + .001) - .15) * smoothstep(R * 1.6, R * .3, l); } o = vec4(clamp(1. - s * 3. / float(AN), 0., 1.)); }`, { AN: LITE ? 6 : 10 }),
       // everything together: blur by movement, contact shading, glow, beams, colours
       out: mk(`void main(){ vec3 c = texture(tC, u).rgb; float z = texture(tD, u).r, D = dist(u);
         if (blur > 0.) { vec4 w = inv * vec4(u * 2. - 1., z * 2. - 1., 1.); vec4 q = was * vec4(w.xyz / w.w, 1.); vec2 v = (u - (q.xy / q.w * .5 + .5)) * blur * smoothstep(own, own * 1.6 + .01, D); float l = length(v / px), m = 14.; if (l > .7 && q.w > 0.) { v *= min(1., m / l); float n = 1., j = ign(gl_FragCoord.xy) - .5; for (int i = 0; i < TAPS; i++) { vec2 p = u + v * ((float(i) + .5 + j) / float(TAPS) - .5); if (dist(p) > own) { c += texture(tC, p).rgb; n += 1.; } } c /= n; } }
         #ifdef AO
-        float a = 0., k = 0.; for (int i = 0; i < 12; i++) { vec2 p = u + (vec2(i & 3, i >> 2) - vec2(1.5, 1.)) * px * 2.; float e = abs(dist(p) - D), g = 1. / (.02 + e / D * 8.); a += texture(tA, p).r * g; k += g; } a = mix(a / k, 1., smoothstep(250., 420., D)); c *= mix(vec3(.55, .62, .74), vec3(1.), a) * mix(.62, 1., a) / mix(.62, 1., 1.);
+        float a = 0., k = 0.; for (int i = 0; i < AB; i++) { vec2 p = u + ((AB < 5 ? vec2(i & 1, i >> 1) * 2. - 1. : vec2(i & 3, i >> 2) - vec2(1.5, float(AB) / 8. - .5))) * px * (AB < 5 ? 1.4 : 2.); float e = abs(dist(p) - D), g = 1. / (.02 + e / D * 8.); a += texture(tA, p).r * g; k += g; } a = mix(a / k, 1., smoothstep(250., 420., D)); c *= mix(vec3(.55, .62, .74), vec3(1.), a) * mix(.6, 1., a);
         #endif
-        c += texture(tB, u).rgb * .34 * (1. - c * .5); float r = texture(tR, u).r; c = 1. - (1. - c) * (1. - sunC * r * .62);
+        c += texture(tB, u).rgb * .34 * (1. - c * .5); float r = texture(tR, u).r; c = 1. - (1. - c) * (1. - sunC * r * .85);
         // colours: cool shadows, warm lights, a little darker towards the corners, a trace of film grain
-        float l = dot(c, vec3(.3, .59, .11)); c += mix(vec3(-.012, .0, .02), vec3(.022, .008, -.02), smoothstep(.15, .8, l)) * tone.x; c = mix(vec3(l), c, tone.y); vec2 e = u - .5; c *= 1. - dot(e, e) * .34; vec2 g = fract(gl_FragCoord.xy * vec2(.1031, .1030) + t * .137); g += dot(g, g.yx + 33.33); c += (fract((g.x + g.y) * g.x * 7.) - .5) * .01; o = vec4(clamp(c, 0., 1.), 1.); }`)
+        float l = dot(c, vec3(.3, .59, .11)); c += mix(vec3(-.03, .0, .035), vec3(.045, .016, -.04), smoothstep(.12, .8, l)) * tone.x; c = mix(vec3(l), c, tone.y); c = mix(c, c * c * (3. - 2. * c), .16); vec2 e = u - .5; c *= 1. - dot(e, e) * .34; vec2 g = fract(gl_FragCoord.xy * vec2(.1031, .1030) + t * .137); g += dot(g, g.yx + 33.33); c += (fract((g.x + g.y) * g.x * 7.) - .5) * .01; o = vec4(clamp(c, 0., 1.), 1.); }`)
     };
-    for (const k of ['AO', '']) { const m = k ? Post.M.out.clone() : Post.M.out; m.uniforms = Post.U; m.defines = { TAPS: k ? 8 : 5 }; if (k) m.defines.AO = 1; Post.M['out' + k] = m; }
+    for (const k of ['AO', '']) { const m = k ? Post.M.out.clone() : Post.M.out; m.uniforms = Post.U; m.defines = { TAPS: LITE ? 5 : 8, AB: LITE ? 4 : 12 }; if (k) m.defines.AO = 1; Post.M['out' + k] = m; }
   },
   size(w, h) {
-    if (Post.w === w && Post.h === h && Post.Q === SET.quality) return; for (const k of ['A', 'b1', 'b2', 'ry', 'ao']) { if (!Post[k]) continue; Post[k].depthTexture?.dispose(); Post[k].dispose(); Post[k] = null; } Post.w = w; Post.h = h; Post.Q = SET.quality; const hi = SET.quality > 1, q = 4, a = Math.max(1, w >> 2), b = Math.max(1, h >> 2);
-    Post.A = Post.rt(w, h, { screen: 1, depthBuffer: true, samples: hi && !LITE ? 4 : 2 }); const d = Post.A.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; Post.b1 = Post.rt(a, b); Post.b2 = Post.rt(a, b); Post.ry = Post.rt(a, b); if (hi) Post.ao = Post.rt(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    const Q = SET.quality + (Post.aoOn() ? 0 : 10); if (Post.w === w && Post.h === h && Post.Q === Q) return; for (const k of ['A', 'b1', 'b2', 'ry', 'ao']) { if (!Post[k]) continue; Post[k].depthTexture?.dispose(); Post[k].dispose(); Post[k] = null; } Post.w = w; Post.h = h; Post.Q = Q; const hi = SET.quality > 1, q = 4, a = Math.max(1, w >> 2), b = Math.max(1, h >> 2);
+    Post.A = Post.rt(w, h, { screen: 1, depthBuffer: true, samples: hi && !LITE ? 4 : 2 }); const d = Post.A.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.minFilter = d.magFilter = THREE.NearestFilter; Post.b1 = Post.rt(a, b); Post.b2 = Post.rt(a, b); Post.ry = Post.rt(a, b); if (Post.aoOn()) Post.ao = Post.rt(Math.max(1, hi ? w >> 1 : w / 2.6 | 0), Math.max(1, hi ? h >> 1 : h / 2.6 | 0));
   },
   pass(m, to) { Post.q.material = Post.M[m]; renderer.setRenderTarget(to); renderer.render(Post.S, Post.cam); },
   /* the world, with everything on top. The cockpit is drawn afterwards, straight on the screen, so the instruments stay sharp */
@@ -75,10 +76,10 @@ const Post = {
     const P = Post.m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); U.inv.value.copy(P).invert(); U.was.value.copy(Post.was); const e = camera.position, jump = !Post.last || Post.last.distanceTo(e) > 60; U.blur.value = SET.blur === false || Shops.in || jump || G.paused || UI.scr ? 0 : .5 * Math.min(1.5, (1 / 60) / Math.max(.004, Post.dt || .0167)); Post.was.copy(P); (Post.last ||= V3()).copy(e);
     U.own.value = cockpit?.visible ? 0 : G.mode === 'plane' && G.ship ? e.distanceTo(G.ship.pos) + G.ship.p.len * .7 : G.player ? e.distanceTo(G.player.pos) + 2.5 : 5; U.t.value = (U.t.value + 17.3) % 911; U.tan.value.set(1 / camera.projectionMatrix.elements[0], 1 / camera.projectionMatrix.elements[5]);
     // the sun on the screen
-    const v = Post.v.set(skyU.sun.value.x, skyU.sun.value.y, skyU.sun.value.z, 0).applyMatrix4(P), up = sstep(-.03, .08, skyU.sun.value.y), x = v.x / v.w * .5 + .5, y = v.y / v.w * .5 + .5, edge = v.w > 0 ? sstep(.9, .2, Math.max(Math.abs(x - .5), Math.abs(y - .5)) - .25) : 0; U.sunP.value.set(x, y, edge * up * (1 - wxNow.dark) * (.75 + .5 * sstep(.5, .1, skyU.sun.value.y))); U.sunC.value.copy(sun.color); U.tone.value.set(.35, 1 - .08 * wxNow.dark, 0);
+    const v = Post.v.set(skyU.sun.value.x, skyU.sun.value.y, skyU.sun.value.z, 0).applyMatrix4(P), up = sstep(-.03, .08, skyU.sun.value.y), x = v.x / v.w * .5 + .5, y = v.y / v.w * .5 + .5, edge = v.w > 0 ? sstep(.9, .2, Math.max(Math.abs(x - .5), Math.abs(y - .5)) - .25) : 0; U.sunP.value.set(x, y, edge * up * (1 - wxNow.dark) * (.75 + .5 * sstep(.5, .1, skyU.sun.value.y))); U.sunC.value.copy(sun.color); U.tone.value.set(.7, 1.05 - .08 * wxNow.dark, 0);
     renderer.autoClear = false; Post.pass('pick', Post.b1); if (U.sunP.value.z > .01) { U.tB.value = Post.b1.texture; Post.pass('rays', Post.ry); Post.dark = 0; } else if (!Post.dark) { renderer.setRenderTarget(Post.ry); renderer.setClearColor(0, 0); renderer.clear(true, false, false); Post.dark = 1; }
     U.tB.value = Post.b1.texture; U.dir.value.set(4 / s.x, 0); Post.pass('blur', Post.b2); U.tB.value = Post.b2.texture; U.dir.value.set(0, 4 / s.y); Post.pass('blur', Post.b1); U.tB.value = Post.b1.texture; U.tR.value = Post.ry.texture;
-    if (hi) { Post.pass('ao', Post.ao); U.tA.value = Post.ao.texture; } Post.pass(hi ? 'outAO' : 'out', null); Post.check(s); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au;
+    const ao = Post.ao; if (ao) { Post.pass('ao', ao); U.tA.value = ao.texture; } Post.pass(ao ? 'outAO' : 'out', null); Post.check(s); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au;
   },
   /* not every graphics chip can do all this. If the first pictures come out black or with an error, the game goes on without the effects */
   check(s) { if (Post.seen > 2) return; Post.seen = (Post.seen || 0) + 1; const gl = renderer.getContext(), p = new Uint8Array(4); let sum = 0; for (const [x, y] of [[.2, .8], [.5, .5], [.8, .8], [.3, .2], [.7, .3], [.5, .95]]) { gl.readPixels(Math.floor(s.x * x), Math.floor(s.y * y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); sum += p[0] + p[1] + p[2]; } if (gl.getError() || !sum) { Post.bad = 1; Post.drop(); renderer.setRenderTarget(null); renderer.autoClear = true; renderer.render(scene, camera); } },

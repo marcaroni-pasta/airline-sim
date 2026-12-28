@@ -91,12 +91,12 @@ const LESSONS = [
     ['Woods, farms and water', 'Below you are forests, fields with hedges, lagoons and small islands. The desert has dunes and flat-topped rocks, and the jungle has tall towers of stone.'],
     ['Finding your way', 'Pilots call it pilotage: compare what is outside with the map. A lake, a coast or a town beside a runway tells you where you are, even when a screen fails.'],
     ['Watch the ground', 'Hills and ridges can rise faster than a small plane climbs. The land beside each runway is clear, but look at the map before you fly low anywhere else.'],
-    ['If the game feels slow', 'Open Settings and set Graphics to Medium or Low. Far trees and shadows get simpler, and flying stays the same.']] },
-  { k: 'light', g: 'For fun', n: 'Light, water and weather', d: 'Reflections, wet runways and the graphics settings.', v: 88, secs: () => [
+    ['If the game feels slow', 'Open Settings and set Graphics to Medium or Low. Shadows stay, light effects get simpler, and flying stays the same.']] },
+  { k: 'light', g: 'For fun', n: 'Light, water and weather', d: 'Reflections, wet runways and the graphics settings.', v: 104, secs: () => [
     ['A real sky', 'The sky lights everything. Planes, windows and water mirror it, and it changes with the time of day and the weather.'],
     ['Wet runways', 'After rain the runway shines and has puddles. Real wheels grip less on water, so land at the right spot and brake early.'],
     ['Sun in your eyes', 'Low sun makes haze and glare. Real pilots wear sunglasses and trust their instruments when they cannot see well.'],
-    ['Graphics settings', 'Settings has High, Medium and Low. High shows everything. Medium has simpler shadows and mirrors. Low leaves the special effects out and is the fastest.'],
+    ['Graphics settings', 'Settings has High, Medium and Low. All three have real shadows. Medium adds soft edges, shading in corners, mirrors in water and glass, sunbeams, dust and film colours. High shows the same, only sharper. Low is the fastest. If your device gets too slow, the game turns some effects off and tells you.'],
     ['Motion blur', 'Fast movement looks a little smeared, like in a film. If you do not like it, switch Motion blur off in Settings. It is there on High and Medium.']] },
   { k: 'radio', g: 'Start here', n: 'Learning on the radio', d: 'How your instructor explains each step.', v: 23, secs: () => [
     ['The radio', 'In every practice flight your instructor talks to you on the radio. The box in the corner shows the next step and a live number to watch.'],

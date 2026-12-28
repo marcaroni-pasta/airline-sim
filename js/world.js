@@ -162,8 +162,8 @@ function buildSky() {
     }`
   })); sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
   hemi = new THREE.HemisphereLight(0xffffff, 0x887766, 1); scene.add(hemi);
-  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.mapSize.setScalar(SET.quality > 1 ? 2048 : 1024); const s = sun.shadow.camera; { const r = SET.quality > 1 ? 170 : 110; s.left = s.bottom = -r; s.right = s.top = r; } s.near = 50; s.far = 900; sun.shadow.radius = SET.quality; sun.shadow.bias = -.00042; sun.shadow.normalBias = .12;
-  scene.add(sun, sun.target);
+  sun = new THREE.DirectionalLight(0xffffff, 2); sun.castShadow = true; sun.shadow.bias = -.00016; 
+  scene.add(sun, sun.target); Shade.init(); Shade.fit(1); // the sun first: the shader counts on it
   // clouds: camera-facing soft quads merged into one draw
   const P = [], C = [], n = 46, r = rng(5);
   for (let i = 0; i < n; i++) { const x = r() * 16000, y = 640 + r() * 520, z = r() * 16000, w = 190 + r() * 260; for (let k = 0; k < 7; k++) { const px = x + (r() - .5) * w * 2.4, py = y + (r() - .4) * w * .45, pz = z + (r() - .5) * w * 1.4, s = w * (.5 + r() * .7); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { P.push(px, py, pz); C.push(a, b, s); } } }
@@ -439,6 +439,26 @@ const KEYS = [ // hour, sky top, horizon, sun colour, sun power, ambient
 const _c = new THREE.Color(), _d = new THREE.Color();
 const isNight = () => W.t >= 20 || W.t < 5;
 const clockStr = () => { const h = Math.floor(W.t), m = Math.floor((W.t - h) * 60); return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0'); };
+/* where the shadows fall: a square round the player, moved ahead to where the camera looks. It grows when you fly, so that whole streets have shadows from above */
+const Shade = {
+  q: -1, k: 0, r: 0, x: new THREE.Vector3(), y: new THREE.Vector3(), t: new THREE.Vector3(), d: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0),
+  /* a second, small and sharp square for the player, the car and the plane. Its light is black: the shader uses only its shadows (gfx.js) */
+  init() { const l = Shade.near = new THREE.DirectionalLight(0, 0), c = l.shadow.camera; l.shadow.bias = -.00015; l.shadow.mapSize.setScalar(1024); c.near = 20; Shade.n = 0; for (const s of [sun, l]) s.shadow.autoUpdate = false; scene.add(l, l.target); },
+  /* which of the two is drawn anew for this picture. Phones and tablets draw at most one */
+  turn(slow) { const n = Shade.n++, a = sun.shadow, b = Shade.near.shadow, two = Shade.near.castShadow; a.needsUpdate = !a.map || (LITE || slow ? n % (two ? 4 : 2) === 0 : true); b.needsUpdate = two && (!b.map || !LITE && !slow || n % 2 === 1); },
+  fit(k) {
+    const q = SET.quality, S = sun.shadow, c = S.camera, n = [1024, LITE ? 1024 : 2048, 2048][q] || 1024; if (Shade.q !== q) { Shade.q = q; S.radius = [.4, LITE ? .4 : 1, 2][q] ?? 1; if (S.mapSize.x !== n) { S.mapSize.setScalar(n); if (S.map) { S.map.dispose(); S.map = null; } } }
+    else if (k === Shade.k) return; Shade.k = k; const r = Shade.r = ([42, 130, 170][q] || 110) * k; c.left = c.bottom = -r; c.right = c.top = r; Shade.far = Math.max(420, r * 1.25); c.near = 20; c.far = Shade.far * 2.15; S.normalBias = r * 2 / n; c.updateProjectionMatrix();
+    const N = Shade.near; N.castShadow = q > 0; N.shadow.radius = [0, 1, 1.4][q] ?? 1;
+  },
+  aim(f, dir) {
+    const h = f.y - Math.max(0, terrainY(f.x, f.z)), was = Shade.k, hy = was > 1 ? .85 : 1; Shade.fit(h < 22 * hy ? 1 : h < 90 * hy ? 1.8 : h < 420 * hy ? 3 : 1);
+    const { x, y, t, d, r } = Shade; camera.getWorldDirection(d); d.y = 0; const l = d.length(); t.copy(f); if (l > .05 && G.mode !== 'menu') t.addScaledVector(d, r * .5 / l);
+    x.crossVectors(Shade.up, dir).normalize(); y.crossVectors(dir, x); // whole dots only, or the edges of the shadows would crawl while you move
+    const put = (L, r, far) => { const s = r * 2 / L.shadow.mapSize.x, a = t.dot(x), b = t.dot(y); t.addScaledVector(x, Math.round(a / s) * s - a).addScaledVector(y, Math.round(b / s) * s - b); L.target.position.copy(t); L.position.copy(t).addScaledVector(dir, far); };
+    put(sun, r, Shade.far); if (!Shade.near.castShadow) return; const N = Shade.near, R = G.mode === 'plane' && G.ship ? clamp(Math.ceil(Math.max(G.ship.p.len, G.ship.p.span || 0) * .75 / 4) * 4, 12, 44) : 11, c = N.shadow.camera; if (R !== Shade.R) { Shade.R = R; c.left = c.bottom = -R; c.right = c.top = R; c.far = 700; N.shadow.normalBias = R * 3.4 / 1024; c.updateProjectionMatrix(); } t.copy(f); put(N, R, 420);
+  }
+};
 function updateWorld(dt, focus) {
   if (!W.freezeTime) W.t = (W.t + dt * 24 / 600) % 24;
   if (!W.freezeWx) { W.wxT += dt; if (W.wxT > 240) { let k; do k = pick(WX_CYCLE); while (k === W.wx || k === 'Thick fog' && (!S?.rat?.prop || Math.random() < .5)); setWeather(k); } }
@@ -459,7 +479,7 @@ function updateWorld(dt, focus) {
   skyU.glow.value.lerpColors(a[3], b[3], u).multiplyScalar(day * (1 - dk)); skyU.stars.value = sstep(19.2, 21, W.t) + 1 - sstep(4, 5.4, W.t); skyU.stars.value *= 1 - dk; Safe.run('land', () => Lands.tick(I)); const fk = w.tint || wxNow.rain > .1 ? 0 : sstep(2900, 1100, wxNow.vis); if (fk) { skyU.bot.value.lerp(_c.setRGB(.74, .78, .8).multiplyScalar(.07 + day * .93), fk * .85); skyU.top.value.lerp(skyU.bot.value, fk * .93); skyU.glow.value.multiplyScalar(1 - fk * .85); } W.flash = Math.max(0, W.flash - dt * 4); skyU.flash.value = W.flash;
   scene.fog.color.copy(skyU.bot.value).addScalar(W.flash * .3); const vis = Lands.vis(wxNow.vis, focus.y); scene.fog.near = vis * .12; scene.fog.far = vis; seaU.near.value = vis * .12; seaU.far.value = vis; W.vis = vis;
   sun.color.lerpColors(a[3], b[3], u); sun.intensity = lerp(a[4], b[4], u) * Math.max(.06, 1 - dk * 1.2) * 1.9; hemi.intensity = lerp(a[5], b[5], u) * (1 - dk * .3) * 1.15 + W.flash * 3; hemi.color.copy(skyU.top.value).lerp(_c.setRGB(1, 1, 1), .62); hemi.groundColor.copy(skyU.bot.value).multiplyScalar(.55);
-  const dir = sd.y > 0 ? sd : _v.copy(sd).negate(); _v2.set(dir.x, Math.max(dir.y, .16), dir.z).normalize(); sun.target.position.set(Math.round(focus.x / 4) * 4, focus.y, Math.round(focus.z / 4) * 4); sun.position.copy(sun.target.position).addScaledVector(_v2, 420);
+  const dir = sd.y > 0 ? sd : _v.copy(sd).negate(); _v2.set(dir.x, Math.max(dir.y, .16), dir.z).normalize(); Shade.aim(focus, _v2);
   seaU.time.value += dt; seaU.deep.value.set(I.theme === 'volcano' ? 0x123247 : 0x0a4a73).multiplyScalar(.12 + day * .88).lerp(grey, dk * .45); seaU.shal.value.set(I.theme === 'coral' ? 0x43d6c6 : 0x2ba6b5).multiplyScalar(.12 + day * .88).lerp(grey, dk * .4); { const k = lerp(.42, 1, sstep(-.02, .42, sd.y)); seaU.deep.value.multiplyScalar(k); seaU.shal.value.multiplyScalar(k); } seaU.sunCol.value.copy(sun.color).multiplyScalar((1 - dk) * (day * .9 + .1)); seaU.chop.value = .7 + wxNow.wind * .09;
   sea.position.set(camera.position.x, 0, camera.position.z); sea.position.y = W.sink || 0; sky.position.copy(camera.position);
   const cu = clouds.material.uniforms; cu.off.value.addScaledVector(W.wind, dt * 1.4); cu.col.value.copy(sun.color).lerp(_c.setRGB(1, 1, 1), .5).multiplyScalar(.1 + day * .9).lerp(grey, dk); if (fk) cu.col.value.lerp(skyU.bot.value, fk); cu.low.value.copy(cu.col.value).multiplyScalar(.7).lerp(skyU.bot.value, .35); cu.op.value = .34 + dk * .3;

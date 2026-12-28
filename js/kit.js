@@ -7,7 +7,7 @@ const Guard = {
   read(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch { return {}; } }, note(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } },
   boot() {
     const r = Guard.read(Guard.K), q = Guard.read(Guard.S); Guard.n = r.on ? (r.n || 0) + 1 : 0; Guard.was = Guard.n > 1 && LITE; // once can be a swipe that closed the browser, twice in a row is a fault
-    if (LITE && (Guard.was || !q.lite)) { q.quality = Guard.was ? 0 : Math.min(q.quality ?? 0, 0); q.lite = 1; Guard.note(Guard.S, q); }
+    if (LITE && (Guard.was || q.lite !== 2)) { q.quality = Guard.was ? 0 : Math.max(q.quality ?? 1, 1); Guard.up = q.lite && !Guard.was; q.lite = 2; Guard.note(Guard.S, q); }
     const on = v => Guard.note(Guard.K, Guard.hold ? { on: 1, n: 2 } : v ? { on: 1, n: Guard.n } : { on: 0 }), see = () => on(document.hidden ? 0 : 1); see(); document.addEventListener('visibilitychange', see); addEventListener('pagehide', () => on(0)); addEventListener('pageshow', see);
   }
 };
