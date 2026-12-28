@@ -36,7 +36,7 @@ const Bump = {
   },
   /* the air itself: short jolts up and down */
   wind(time) { const s = G.ship; let k = Bump.k; if (k < .02 || G.mode !== 'plane' || !s || s.onGround) return; W.bump = k; k *= clamp(s.vs / 58, .42, .8); W.wind.y += (noise2(time * 1.5, 61) * 8 + noise2(time * 3.4, 67) * 6) * k; W.gust += (noise2(time * 1.1, 71) * 6 + noise2(time * 2.7, 73) * 3) * k; },
-  press() { Bump.sign = Bump.sign ? 0 : 1; Bump.on0 = 0; SFX.tone(660, .5, .16, 'sine'); SFX.tone(523, .7, .16, 'sine', 0, .34); S.st ||= {}; if (Bump.sign && !S.st.belt) { S.st.belt = 1; UI.toast('Slower flying makes the bumps softer, and a different height gets you out sooner'); } }
+  press() { Bump.sign = Bump.sign ? 0 : 1; Bump.on0 = 0; SFX.tone(660, .5, .16, 'sine'); SFX.tone(523, .7, .16, 'sine', 0, .34); S.st ||= {}; UI.toast(Bump.sign ? Bump.people() ? 'Seatbelt sign on. Your passengers strap in' : 'Seatbelt sign on' : 'Seatbelt sign off', Bump.sign ? 'good' : ''); if (Bump.sign && !S.st.belt) { S.st.belt = 1; UI.toast('Slower flying makes the bumps softer, and a different height gets you out sooner'); } }
 };
 
 const Ramp = {
@@ -79,7 +79,7 @@ const Ramp = {
 const Pill = {
   k: '', tick(dt) {
     if ((Pill.w = (Pill.w || 0) - dt) > 0) return; Pill.w = .25; if (SET.pullNew && UI.touch && G.mode === 'plane' && !UI.scr) { delete SET.pullNew; saveSet(); UI.toast('New: pull the joystick down to climb, push it up to go down. Settings can change it back'); } const s = G.ship; let k = ''; if (s && G.mode === 'plane' && !G.crash && !G.ride && !G.walk && !UI.scr) { if (!s.onGround && Bump.cabin() && !G.drill && !s.p.heli && (Bump.ph || Bump.sign)) k = Bump.sign ? 'on' : 'off'; else if (Ramp.path()) k = 'push'; }
-    if (k !== Pill.k) { Pill.k = k; const e = $('pill'); e.hidden = !k; e.className = k; e.innerHTML = { on: '<i></i>Seatbelts on', off: '<i></i>Seatbelt sign', push: '<i></i>Ask for pushback', '': '' }[k] + (k ? '<kbd>I</kbd>' : ''); }
+    if (k !== Pill.k) { Pill.k = k; const e = $('pill'); e.onpointerdown ||= v => { v.stopPropagation(); v.preventDefault(); Pill.press(); }; /* at once, also while the other thumb holds the stick */ e.hidden = !k; e.className = k; e.innerHTML = { on: '<i></i>Seatbelts on', off: '<i></i>Seatbelt sign', push: '<i></i>Ask for pushback', '': '' }[k] + (k ? '<kbd>I</kbd>' : ''); }
   },
   press() { if (!Pill.k) return; SFX.init(); if (Pill.k === 'push') Ramp.start(); else Bump.press(); Pill.w = 0; Pill.tick(0); }
 };
