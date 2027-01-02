@@ -53,7 +53,7 @@ const Flight = {
   snap() {
     if (G.bail?.jp && !G.sandbox) return G.bail.snap || null; /* closed while falling: go on just before the jump */ if (!Flight.can()) return null; const s = G.ship, M = Missions.cur, sx = Sar.x, flt = S.own[S.act]?.flt || [];
     const F = { act: S.act, ap: S.ap, foot: G.mode === 'foot' ? [...Flight.v(Shops.in ? Shops.in.out : G.player.pos), G.player.yaw] : 0, p: Flight.v(s.pos), q: [s.q.x, s.q.y, s.q.z, s.q.w], vel: Flight.v(s.vel), wx: W.wx, air: !s.onGround }; for (const k of Flight.K) F[k] = s[k];
-    F.fx = { ...s.fx }; F.bills = s.bills; F.touched = s.touched || null; F.cut = s.cutW || null; F.fl = s.fl.map(e => ({ k: e.d.k, f: flt.indexOf(e.f), at: e.f.at, n: e.f.n, t: e.t, kill: e.kill, side: e.side, pow: e.pow })); F.auto = Auto.on ? { nav: Auto.nav, h: Auto.selH, y: Auto.selY } : null; F.cam = G.cam.fz; F.fc = s.cap;
+    F.fx = { ...s.fx }; F.bills = s.bills; F.touched = s.touched || null; F.cut = s.cutW || null; F.fl = s.fl.map(e => ({ k: e.d.k, f: flt.indexOf(e.f), at: e.f.at, n: e.f.n, t: e.t, kill: e.kill, side: e.side, pow: e.pow })); F.auto = Auto.on ? { nav: Auto.nav, h: Auto.selH, y: Auto.selY, app: Auto.app } : null; F.cam = G.cam.fz; F.fc = s.cap;
     if (M) { const { t, fly, casual, ...m } = M; if (casual) { const { P, A, ...c } = casual; m.casual = c; } if (fly) m.fly = fly.map(a => ({ ...a, f: { ...a.f }, i: flt.indexOf(a.f) })); F.M = m; F.cr = Missions.crates.map(c => [c.type, c.st === 'carry' ? 'ground' : c.st, ...Flight.v(c.st === 'carry' ? G.player.pos : c.g.position), c.g.rotation.y]); if (sx) F.sx = { got: sx.got, hp: sx.hp, t: sx.t, found: sx.found, cuts: sx.cuts, gone: sx.gone, safe: sx.safe, q: Flight.v(sx.q), c: Flight.v(sx.c) }; }
     return JSON.parse(JSON.stringify(F));
   },
@@ -72,7 +72,7 @@ const Flight = {
       if (M.t.res && F.sx) { const q = M.sar, X = F.sx, x = Sar.begin(q.kind, V(X.q), q.n, M.m.seed, q.r); Object.assign(x, { got: X.got, hp: X.hp, t: X.t, found: X.found, cuts: X.cuts, c: V(X.c) }); if (X.gone) x.gone = X.gone; if (X.safe) x.safe = X.safe; x.people.forEach((o, i) => { if (i < X.got) o.visible = false; }); if (Missions.step.k === 'hand') { Missions.step.t = 0; Sar.park(); } }
       Missions.ringShow();
     }
-    setWeather(F.wx); if (F.foot) { G.player.pos.set(F.foot[0], F.foot[1], F.foot[2]); G.player.yaw = G.cam.yaw = F.foot[3]; G.mode = 'foot'; } else { G.mode = 'plane'; G.cam.lx = G.cam.ly = 0; if (F.auto) { Auto.on = true; Auto.nav = F.auto.nav; Auto.selH = F.auto.h; Auto.selY = F.auto.y; } } G.focus.copy(F.foot ? G.player.pos : s.pos); UI.mode(); UI.tracker(); return true;
+    setWeather(F.wx); if (F.foot) { G.player.pos.set(F.foot[0], F.foot[1], F.foot[2]); G.player.yaw = G.cam.yaw = F.foot[3]; G.mode = 'foot'; } else { G.mode = 'plane'; G.cam.lx = G.cam.ly = 0; if (F.auto) { Auto.on = true; Auto.nav = F.auto.nav; Auto.selH = F.auto.h; Auto.selY = F.auto.y; Auto.app = Auto.jn = !!F.auto.app; Auto.p = Auto.t = 0; Apch.T = Apch.n = 0; } } G.focus.copy(F.foot ? G.player.pos : s.pos); UI.mode(); UI.tracker(); return true;
   },
   /* an update hands over what the page before it had in memory */
   hot(H) { const A = Store.all(); let n = 0; for (let i = 0; i < SLOTS; i++) { const s = H.all?.[i]; if (s?.name && (s.last || 0) > (A[i]?.last || 0)) { A[i] = s; n++; } } if (n) Store.put(); },
