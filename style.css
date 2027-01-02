@@ -43,7 +43,7 @@ p{margin:0}
 .foot #slider,.foot #stick,.foot #btnL{display:none}.fly #joy,.fly #btnR{display:none}
 .touch #track{width:216px;right:calc(164px + var(--sr));font-size:13px;padding:7px 10px}.touch.foot #track{right:calc(202px + var(--sr))}
 .touch #strip{bottom:auto;top:calc(10px + var(--st));gap:12px;padding:5px 12px 6px}.touch #strip .bar:not(.fuel){display:none}.touch #strip b{font-size:18px}.touch #strip>div{min-width:66px}.touch #prompt{display:none}.touch.fly #chip>div{display:none}
-@media(max-width:1000px){.touch #strip>div:nth-child(4){display:none}}
+#strip>div:nth-child(4){min-width:86px!important}@media(min-width:1001px) and (max-width:1400px){#strip{left:calc(50% - 42px)}.touch #strip{left:calc(50% - 52px)}}@media(max-width:1000px){.touch #strip>div:nth-child(4){min-width:62px!important}}
 @media(max-width:760px){.touch #lamps{display:none}#clock span{display:none}#strip>div:nth-child(3){display:none}#strip{gap:10px}}
 @media(orientation:portrait) and (max-width:760px){.touch #strip{top:calc(62px + var(--st));left:12px;transform:none}.touch #track,.touch.foot #track{right:12px;bottom:calc(248px + var(--sb));width:200px}#track{width:220px}.touch #toasts{top:calc(118px + var(--st))}.touch.foot #btnR{grid-template-columns:repeat(2,76px)}}
 @media(max-height:430px){#toasts{top:calc(56px + var(--st))}#slider{height:170px}#joy,#stick{width:124px;height:124px}}
