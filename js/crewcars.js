@@ -1,6 +1,6 @@
 'use strict';
 /* The ground crew's vehicles: a suitcase train with a belt loader, a fuel tanker, and the looks of the pushback tug (its driving is in approach.js, Ramp).
-   One tap and they drive to the plane, wherever it stands on the apron, do the job and drive home. Doing it by hand always stays possible.
+   Only for larger passenger and cargo planes (Ground.big); small ones use the pump and are loaded by hand. One tap and they drive to the plane, wherever it stands on the apron, do the job and drive home. Doing it by hand always stays possible.
    Everything here is in airport metres (x to the terminal, z along the runway); a vehicle's front is -z, so it drives towards (-sin yaw, -cos yaw) */
 const Ground = {
   A: null, g: null, V: null, L: null, F: null, pump: 0, no: {},
@@ -122,8 +122,10 @@ const Ground = {
   home(v, back = 0) { if (!v) return; v.P = v.back = v.next = null; const W1 = Ground.scan(Ground.A.a); v.at = 0; if (Math.hypot(v.x - v.H[0], v.z - v.H[1]) < 1) return; if (!Ground.go(v, W1, v.H, 4, back) && !(back && Ground.go(v, W1, v.H, 4))) { [v.x, v.z, v.yaw] = v.H; Ground.tail(v); Ground.pose(v); } },
 
   /* ---------- may they come? ---------- */
+  /* airliners from the ERJ-145 up, and freighters. Not light planes, private jets, fighters, flying boats or helicopters */
+  big: (p = G.ship?.p) => !!p && (/^(big|cargo)$/.test(p.type) || p.type === 'reg' && p.len > 20),
   held: () => !!Ground.L || !!Ground.F && Ground.F.ph < 3 && Ground.F.ph > 0 || Ground.V && Object.values(Ground.V).some(v => v.back),
-  ok() { const s = G.ship; if (!S || !s || !Ground.A || !/^(plane|foot)$/.test(G.mode) || G.car || !s.onGround || s.speed > .6 || s.dead || s.ditch || G.crash || G.ride || G.bail || G.walk || G.drill || G.player.sky || Ramp.job || Learn.first() || window.Shops?.in) return false; const g = groundAt(s.pos.x, s.pos.z); return g.a === Ground.A.a && !g.a.water && g.type !== 'runway' && g.lx > 62 && g.lx < 303 && Math.abs(g.lz) < 212; },
+  ok() { const s = G.ship; if (!S || !s || !Ground.A || !Ground.big() || !/^(plane|foot)$/.test(G.mode) || G.car || !s.onGround || s.speed > .6 || s.dead || s.ditch || G.crash || G.ride || G.bail || G.walk || G.drill || G.player.sky || Ramp.job || Learn.first() || window.Shops?.in) return false; const g = groundAt(s.pos.x, s.pos.z); return g.a === Ground.A.a && !g.a.water && g.type !== 'runway' && g.lx > 62 && g.lx < 303 && Math.abs(g.lz) < 212; },
   key: () => `${Ground.A?.a.i} ${G.ship.pos.x.toFixed(0)} ${G.ship.pos.z.toFixed(0)}`,
   canLoad() { const q = Missions.step; return !Ground.L && !!q && /^(un)?load$/.test(q.k) && q.type !== 'sample' && Ground.ok() && q.ap === Ground.A.a.i && Ground.no.load !== Ground.key(); },
   canFuel() { const s = G.ship; return !Ground.F && !G.pumpT && !!s && s.fuel < s.cap * .985 && Ground.ok() && Ground.no.fuel !== Ground.key(); },
@@ -216,7 +218,7 @@ const Ground = {
 
   /* ---------- every frame ---------- */
   tick(dt) {
-    if (Ground.A && live.get(Ground.A.a.i) !== Ground.A) { Ground.stop(1); Ground.A = Ground.g = Ground.V = null; } const n = S && G.mode !== 'menu' ? nearestAirport(G.focus.x, G.focus.z) : null, A = n && n.d < 900 && !n.a.water ? live.get(n.a.i) : null; if (!A) { if (Ground.A && (!n || n.d > 1100 || n.a !== Ground.A.a)) Ground.drop(); return Ground.show(0); }
+    if (Ground.A && live.get(Ground.A.a.i) !== Ground.A) { Ground.stop(1); Ground.A = Ground.g = Ground.V = null; } const n = S && G.mode !== 'menu' ? nearestAirport(G.focus.x, G.focus.z) : null, A = n && n.d < 900 && !n.a.water && (!n.a.strip || Ground.big()) ? live.get(n.a.i) : null; if (!A) { if (Ground.A && (!n || n.d > 1100 || n.a !== Ground.A.a || n.a.strip)) Ground.drop(); return Ground.show(0); }
     if (Ground.A !== A) Ground.build(A); const d = camera.position.distanceTo(_a.set(0, 0, 0).applyMatrix4(A.g.matrixWorld).add(V3(0, 0, 0))), L = Ground.g, far = d > [650, 800, 1000][SET.quality ?? 1]; if (L.visible === far) L.visible = !far; const blink = performance.now() % 900 < 450; for (const k in Ground.V) { const v = Ground.V[k]; Ground.move(v, dt); if (v.m.userData.lamp) v.m.userData.lamp.visible = Ground.busy(v) ? blink || W.lights > .3 : W.lights > .3; }
     if (Ground.L) Ground.tickLoad(dt); else if (Ground.V.belt.m.userData.k > .061) Ground.tilt(Ground.V.belt.m, Math.max(.06, Ground.V.belt.m.userData.k - dt * .3)); if (Ground.F) Ground.tickFuel(dt); if (SET.crew && !UI.scr && (Ground.au = (Ground.au || 0) + dt) > 1.5) { Ground.au = 0; if (Ground.canLoad()) Ground.load(); } Ground.show(dt);
   },
