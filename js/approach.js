@@ -42,7 +42,7 @@ const Bump = {
 const Ramp = {
   g: null, a: null, job: null, tug: null, man: null,
   build(a) {
-    Ramp.drop(); const g = new THREE.Group(), b = new Bag(), y = 0xf2c200, k = 0x23292e; b.box(2.3, .75, 4.6, y, 0, .85, 0); b.box(2.1, .5, 1.5, y, 0, 1.4, 1.2); b.box(1.9, .8, 1.3, 0x9fc3d6, 0, 1.75, .4); b.box(2, .1, 1.5, y, 0, 2.2, .4); b.box(2.36, .16, .5, k, 0, .9, -2.1); b.box(.24, .16, 2.6, 0xc92a2a, 0, .55, -3.4); for (const x of [-1, 1]) for (const z of [-1.45, 1.45]) b.cyl(.52, .34, k, x * 1.05, .52, z, 0, 0, Math.PI / 2); b.cyl(.14, .2, 0xff8a1a, 0, 2.36, .4); const tug = b.mesh(MAT.flat); tug.castShadow = true;
+    Ramp.drop(); const g = new THREE.Group(), tug = Ground.tug();
     const man = buildPerson({ shirt: 0xd7f205, legs: 0x23365c }), st = [1, -1].map(sd => { const q = new Bag(); q.cyl(.035, .5, 0xff5a14, 0, -.72, .02); const m = q.mesh(MAT.glow, false); (sd > 0 ? man.userData.aR : man.userData.aL).add(m); return m; }); man.userData.st = st; g.add(tug, man); a.g.add(g); Ramp.g = g; Ramp.a = a; Ramp.tug = tug; Ramp.man = man; Ramp.home();
   },
   drop() { if (Ramp.g) disposeTree(Ramp.g); Ramp.g = Ramp.a = Ramp.tug = Ramp.man = Ramp.job = null; },
