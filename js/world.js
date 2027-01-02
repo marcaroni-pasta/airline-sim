@@ -478,14 +478,15 @@ const Warm = {
   /* sets of copies (trees, cars, people) with nothing in them right now need no drawing at all. They are drawn once, to be ready */
   idle(o) { if (!Warm.seen.has(o)) return Warm.seen.add(o); if (o.userData.idle || o.children.length) return; let v = o.visible; o.userData.idle = 1; Object.defineProperty(o, 'visible', { get: () => v && o.count > 0, set: x => { v = x; }, enumerable: true, configurable: true }); },
   look() { scene.traverseVisible(o => { if (o.isInstancedMesh) return Warm.idle(o); if (!o.isMesh && !o.isPoints || !o.frustumCulled || !o.geometry || Warm.seen.has(o.geometry)) return; Warm.seen.add(o.geometry); Warm.Q.push(o); }); },
-  pre() { if (G.mode === 'menu') return; if (!(Warm.n++ % 40)) Warm.look(); let left = 24000; while (Warm.Q.length && left > 0 && Warm.on.length < 4) { const o = Warm.Q.shift(), g = o.geometry; if (!o.parent || !o.frustumCulled) continue; o.frustumCulled = false; Warm.on.push(o); left -= (g.attributes.position?.count || 0) + (o.material?.map ? 12000 : 0); } },
+  pre() { if (G.mode === 'menu') return; if (!(Warm.n++ % 40)) { const here = o => { while (o.parent) o = o.parent; return o === scene; }; Warm.Q = Warm.Q.filter(here); /* towns taken down meanwhile */ Warm.look(); } let left = 24000; while (Warm.Q.length && left > 0 && Warm.on.length < 4) { const o = Warm.Q.shift(), g = o.geometry; if (!o.parent || !o.frustumCulled) continue; o.frustumCulled = false; Warm.on.push(o); left -= (g.attributes.position?.count || 0) + (o.material?.map ? 12000 : 0); } },
   post() { for (const o of Warm.on) o.frustumCulled = true; Warm.on.length = 0; }
 };
 function updateWorld(dt, focus) {
+  if (!(dt >= 0)) dt = 0; if (!isFinite(W.t)) W.t = 9;
   if (!W.freezeTime) W.t = (W.t + dt * 24 / 600) % 24;
   if (!W.freezeWx) { W.wxT += dt; if (W.wxT > 240) { let k; do k = pick(WX_CYCLE); while (k === W.wx || k === 'Thick fog' && (!S?.rat?.prop || Math.random() < .5)); setWeather(k); } }
   W.local = localWx(W.wx); const w = WX[W.local], k = 1 - Math.exp(-dt / (W.local === 'Eye' || W.local === 'Hurricane' ? 1.6 : 6)), I = ISLANDS[nearestAirport(focus.x, focus.z).a.isl];
-  for (const f of ['vis', 'wind', 'gust', 'rain', 'dark']) wxNow[f] = lerp(wxNow[f], w[f], k);
+  for (const f of ['vis', 'wind', 'gust', 'rain', 'dark']) { const v = lerp(wxNow[f], w[f], k); wxNow[f] = isFinite(v) ? v : w[f] || 0; }
   const time = performance.now() / 1000, hz = I.theme === 'aether' ? 1.9 : I.theme === 'frost' ? 1.5 : I.theme === 'harbor' ? 1.05 : 1, sp = wxNow.wind * hz * (W.wx === 'Crosswind' && G.ship ? clamp(G.ship.vs / 30, .5, 1) : 1); // a side wind stays within what the plane can land in
  
   W.gust = (noise2(time * .35, 3) + noise2(time * 1.1, 8) * .5) * wxNow.gust * (I.theme === 'aether' ? 2 : 1);
@@ -509,7 +510,7 @@ function updateWorld(dt, focus) {
   const ru = rain.material.uniforms; const flakes = Xmas.on && wxNow.rain <= .04 && !w.tint && !I.reg; rain.visible = (wxNow.rain > .04 || flakes) && focus.y < 1500; if (rain.visible) { const snow = Xmas.on && !I.reg && !w.tint, soft = snow || Lands.soft.has(W.local) || W.local === 'Snow' || W.local === 'Ash fall' || W.local === 'Eruption' || W.local === 'Dust storm'; ru.vel.value.set(W.wind.x * (soft ? 2 : 1), soft ? -4 : -28, W.wind.z * (soft ? 2 : 1)); ru.off.value.addScaledVector(ru.vel.value, dt); for (const q of ['x', 'y', 'z']) ru.off.value[q] %= 600; ru.op.value = flakes ? .55 : snow ? .6 + wxNow.rain * .4 : wxNow.rain * .5; ru.streak.value = soft ? .03 : .05; ru.col.value.set(w.tint || (snow ? 0xffffff : 0xbfd4e4)).multiplyScalar(.35 + day * .75); }
   if (W.local === 'Thunderstorm' && Math.random() < dt / 7) { W.flash = 1; const d = rand(400, 2600), an = rand(6.283); FX.bolt(focus.x + Math.cos(an) * d, focus.z + Math.sin(an) * d); SFX.thunder(d); }
   // lights
-  const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); Safe.run('surfaces', () => Gfx.tick()); Safe.run('sky light', () => HDR.tick(dt)); Safe.run('city', () => Metro.tick(dt)); MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
+  const on = W.t >= 18 || W.t < 6.2 ? 1 : dk > .5 ? .8 : 0; W.lights = lerp(W.lights || 0, on, 1 - Math.exp(-dt * 2)); Safe.run('surfaces', () => { Gfx.tick(); Gfx.look(dt); }); Safe.run('sky light', () => HDR.tick(dt)); Safe.run('city', () => Metro.tick(dt)); MAT.lamp.emissiveIntensity = W.lights * 1.6; MAT.glass.emissiveIntensity = W.lights * .35;
   Safe.run('airport lights', () => { for (const A of live.values()) {
     const lit = wxNow.vis < 3300 || W.lights > .3; A.lights.material.uniforms.op.value = Math.max(W.lights, wxNow.vis < 2000 ? .9 : .12); if (A.appr) { A.appr.material.uniforms.op.value = lit ? 1 : 0; A.appr.material.uniforms.far.value = wxNow.vis * 1.35; } A.pools.material.opacity = W.lights * .55; A.sock.rotation.set(clamp(.9 - sp * .09, 0, .9), Math.atan2(W.wind.x, W.wind.z) - A.a.rot, 0);
     for (const p of A.papi) { toLocal(A.a, focus.x, focus.z, _l); const d = Math.abs(_l.z - p.z), deg = Math.atan2(focus.y - A.a.el - 2, d) * 57.3, n = clamp(Math.ceil((deg - 2.6) / 1.1), 0, 4); if (p.n === n) continue; p.n = n; const c = p.pts.geometry.attributes.color; for (let k = 0; k < 4; k++) { const white = k < n; c.setXYZ(k, 1, white ? 1 : .08, white ? .95 : .05); } c.needsUpdate = true; }

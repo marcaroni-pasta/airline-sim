@@ -88,6 +88,24 @@ const Gfx = {
   /* graphics quality, 0 to 2: known before the settings are loaded, because the pictures are made first */
   Q: (() => { let q; try { q = JSON.parse(localStorage.getItem('airline-sim-v1-set'))?.quality; } catch { } return q ?? (matchMedia('(pointer:coarse)').matches ? 1 : 2); })(),
   init() { if (LITE) Gfx.T = 256; Object.assign(Gfx.U, { gTop: skyU.top, gBot: skyU.bot, gSun: skyU.sun }); const L = Gfx.noise(); Gfx.U.gD.value = Gfx.surfaces(L); const [f, b] = Gfx.fronts(L); Gfx.U.gF.value = f; Gfx.U.gB.value = b; },
+  /* A phone that is short of memory can lose these pictures without a word, and then the ground is black. So every few seconds a few dots of them are looked at, without waiting for the answer.
+     If they are black, the pictures are painted again; if that fails twice, plain grey ones take their place: less fine, but never black */
+  well: { t: 3, n: 0, b: null, s: null },
+  look(dt) {
+    const w = Gfx.well, gl = renderer.getContext(); if (!gl.fenceSync || (w.t -= dt) > 0) return;
+    if (w.s) { const st = gl.clientWaitSync(w.s, 0, 0); if (st === gl.TIMEOUT_EXPIRED) { w.t = .25; return; } gl.deleteSync(w.s); w.s = null; w.t = 5; if (st === gl.WAIT_FAILED) return; const d = new Uint8Array(64); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, w.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, d); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); if (Gfx.lost(d)) Gfx.again(); return; }
+    if (!w.S) { w.R = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false }); w.S = new THREE.Scene(); w.c = new THREE.Camera(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); const q = new THREE.Mesh(g, new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { gD: Gfx.U.gD, gF: Gfx.U.gF }, depthTest: false, depthWrite: false, vertexShader: 'in vec3 position; void main(){ gl_Position = vec4(position.xy, 0., 1.); }',
+      fragmentShader: 'precision highp float; precision highp sampler2DArray; uniform sampler2DArray gD, gF; out vec4 o; void main(){ vec2 p = floor(gl_FragCoord.xy); vec2 u = vec2(p.x, mod(p.y, 2.)) * .23 + .11; float l = mod(p.x + p.y, 4.) < 2. ? 0. : 3.; o = p.y < 2. ? vec4(textureLod(gD, vec3(u, p.x), l).rgb, 1.) : vec4(textureLod(gF, vec3(u, p.x), l).rgb, 1.); }' })); q.frustumCulled = false; w.S.add(q); w.b = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, w.b); gl.bufferData(gl.PIXEL_PACK_BUFFER, 64, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); }
+    const o = renderer.getRenderTarget(), ac = renderer.autoClear, au = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(w.R);
+    try { renderer.render(w.S, w.c); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, w.b); gl.readPixels(0, 0, 4, 4, gl.RGBA, gl.UNSIGNED_BYTE, 0); w.s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); w.t = .2; } finally { gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); renderer.setRenderTarget(o); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = au; }
+  },
+  /* alpha 255 = the test itself was drawn. The first eight dots are the surfaces, the rest the fronts */
+  lost(d) { const sum = (a, b) => { let s = 0; for (let i = a; i < b; i++) { if (d[i * 4 + 3] !== 255) return 1; s += d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]; } return s; }; return !sum(0, 8) || !sum(8, 16); },
+  again() {
+    const w = Gfx.well, U = Gfx.U; w.n++; Safe.fail('surface pictures', new Error('lost by the device, painted again ' + w.n)); for (const k of ['gD', 'gF', 'gB']) U[k].value?.dispose();
+    if (w.n < 3) { const L = Gfx.noise(); U.gD.value = Gfx.surfaces(L); [U.gF.value, U.gB.value] = Gfx.fronts(L); w.t = 1; return; }
+    const flat = (r, g, b, a, srgb) => { const k = 16, t = new THREE.DataArrayTexture(new Uint8Array(k * 4).map((_, i) => [r, g, b, a][i % 4]), 1, 1, k); t.format = THREE.RGBAFormat; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }; U.gD.value = flat(128, 128, 128, 128); U.gF.value = flat(150, 146, 138, 0, 1); U.gB.value = flat(128, 128, 255, 0); w.t = 1e9;
+  },
   /* shared pieces of shader: the sky as seen in a mirror, and bumps without tangents */
   get GL() { return `#define GQ ${Gfx.Q}\n#define GN ${Gfx.T.toFixed(1)}\n` + Gfx.GL0; },
   GL0: `uniform highp sampler2DArray gD, gF, gB; uniform sampler2D gEnv; uniform float gLit, gWet; uniform vec3 gTop, gBot, gSun, gSunC; varying highp vec3 vGp; varying vec3 vGn; varying highp vec3 vGw;
@@ -125,7 +143,7 @@ const Gfx = {
  gWarm = cw * vec3(1., .6, .28) * gLit * .13 * exp(-max(vGp.y, 0.) / 7.); diffuseColor.rgb = cw;`)
         .replace('#include <normal_fragment_maps>', `vec3 gT = an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gN = normalize(vGn); float fl = an.x > an.z ? -sign(vGn.x) : sign(vGn.z); vec2 bd = (fb.rg - .5) * 2. * vec2(fl, 1.) + (dt.ba - .5) * wl * .9; vec3 bn = gBump(gN, gT, vec3(0., 1., 0.), bd, .8);
           normal = normalize((viewMatrix * vec4(gM3 * bn, 0.)).xyz);
-          gRf = 0.; gEm = gRoom = vec3(0.); if (gGl > .02) { highp vec2 ce = floor(vUw * (nc == 2. ? 1. : 2.)); float r1 = gh(ce + ly * 7.), r2 = gh(ce.yx + 31.); vec3 wn = normalize(gM3 * gN + (vec3(r1, r2, gh(ce + 77.)) - .5) * .035); vec3 V = normalize(vGw - cameraPosition), rf = reflect(V, wn); float f = pow(1. - max(dot(-V, wn), 0.), 4.);
+          gRf = 0.; gEm = gRoom = vec3(0.); if (gGl > .02) { highp vec2 ce = floor(vUw * (nc == 2. ? 1. : 2.)); float r1 = gh(ce + ly * 7.), r2 = gh(ce.yx + 31.); vec3 wn = normalize(gM3 * gN + (vec3(r1, r2, gh(ce + 77.)) - .5) * .035); vec3 V = normalize(vGw - cameraPosition), rf = reflect(V, wn); float f = pow(1. - clamp(dot(-V, wn), 0., 1.), 4.);
             gRf = gGl * mix(ly == 2. || ly == 5. ? .5 : .24, .95, f); gEm = gSky(rf, 1., .03 + .3 * smoothstep(.45, .75, textureLod(gD, vec3(mp / 4.3, 6.), 2.).r)) * gRf;
 
 #if GQ > 0
@@ -154,10 +172,10 @@ const Gfx = {
         .replace('#include <normal_fragment_maps>', `vec3 gT = an.y > .6 ? vec3(1., 0., 0.) : an.x > an.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), gU = an.y > .6 ? vec3(0., 0., 1.) : vec3(0., 1., 0.); vec3 bn = normalize(gn + (gT * (d1.b - .5) + gU * (d1.a - .5)) * (gi == 0 ? .6 : 1.2)); normal = normalize((viewMatrix * vec4(vMm * bn, 0.)).xyz);
           { vec3 V = normalize(vGw - cameraPosition), wn = normalize(vMm * bn), H = normalize(gSun - V); float gl = gi == 0 ? .12 : gi == 13 ? .2 : gi == 1 || gi == 7 ? .1 : .03, ro = clamp((gi == 0 ? .62 : gi == 13 ? .4 : .8) + (d1.r - .5) * .7 + (d3 - .5) * .5, .12, 1.);
           #if GQ > 0
-            float wt = gWet * step(.9, an.y), pu = wt * smoothstep(.5, .62, texture(gD, vec3(q / 23., 6.)).r + (.5 - d1.r) * .25); wn = normalize(mix(wn, vec3(0., 1., 0.), pu * .97)); ro = mix(ro, mix(.45, .03, pu), wt); gl = mix(gl, mix(.35, .9, pu), wt); diffuseColor.rgb *= 1. - wt * mix(.35, .6, pu);
-            float f = .03 + .97 * pow(1. - max(dot(-V, wn), 0.), 5.); gRf = f * gl * mix(1., 1. - ro * .5, wt); gEm = gSunC * pow(max(dot(wn, H), 0.), mix(300., 8., sqrt(ro))) * gl * mix(1.6, .18, sqrt(ro)); gRef = gSky(reflect(V, wn), .25, ro);
+            float wt = clamp(gWet, 0., 1.) * step(.9, an.y), pu = wt * smoothstep(.5, .62, texture(gD, vec3(q / 23., 6.)).r + (.5 - d1.r) * .25); wn = normalize(mix(wn, vec3(0., 1., 0.), pu * .97)); ro = mix(ro, mix(.45, .03, pu), wt); gl = mix(gl, mix(.35, .9, pu), wt); diffuseColor.rgb *= 1. - wt * mix(.35, .6, pu);
+            float f = .03 + .97 * pow(1. - clamp(dot(-V, wn), 0., 1.), 5.); gRf = f * gl * mix(1., 1. - ro * .5, wt); gEm = gSunC * pow(max(dot(wn, H), 0.), mix(300., 8., sqrt(ro))) * gl * mix(1.6, .18, sqrt(ro)); gRef = gSky(reflect(V, wn), .25, ro);
           #else
-            float f = pow(1. - max(dot(-V, wn), 0.), 5.); gEm = gSunC * pow(max(dot(wn, H), 0.), 22.) * gl * .5; gRf = f * gl; gRef = gBot;
+            float f = pow(1. - clamp(dot(-V, wn), 0., 1.), 5.); gEm = gSunC * pow(max(dot(wn, H), 0.), 22.) * gl * .5; gRf = f * gl; gRef = gBot;
           #endif
           }`)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n').replace('#include <opaque_fragment>', 'outgoingLight += gEm * clamp(length(reflectedLight.directDiffuse) * 6., 0., 1.); outgoingLight = mix(outgoingLight, gRef, gRf) + (gi < 2 ? diffuseColor.rgb * vec3(1., .62, .3) * gLit * .07 : vec3(0.));\n#include <opaque_fragment>');
