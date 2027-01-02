@@ -1,5 +1,5 @@
 'use strict';
-/* Casual passengers: one to three people who wait at Gate A when no mission is running, and pay $50 to $100 each for a lift.
+/* Casual passengers: people who wait at Gate A when no mission is running, one to three for a small plane and more for a bigger one. They pay $50 to $100 each for a lift.
    They reuse the boarding, flying and unloading steps of a mission, without bags, checks, cleaning, a deadline, reputation or mission count. */
 const Casual = {
   q: null, next: 4, told: 0,
@@ -7,25 +7,27 @@ const Casual = {
   WHO: [
     ['A student going home', 'A fisherman with a day off', 'A doctor visiting a friend', 'A painter looking for a new view', 'A cook on the way to a new job'],
     ['A couple on a day out', 'Two hikers', 'Two brothers visiting family', 'Two friends going to a concert', 'A parent and a teenager'],
-    ['Three students on a trip', 'A small family', 'Three musicians', 'Three friends going to the beach', 'Three surfers']
+    ['Three students on a trip', 'A small family', 'Three musicians', 'Three friends going to the beach', 'Three surfers'],
+    ['A tour group', 'A school trip', 'A choir and its luggage', 'A sports club and its fans', 'Workers on the way home', 'Travellers without a booking']
   ],
+  BIG: .35, // the same share for a group of four or more
   /* can anybody be waiting right now? */
   open() { return !!S && !G.sandbox && !G.drill && !G.bail && !G.crash && !Missions.cur && !Gigs.cur && !Thrill.race && G.mode !== 'menu' && !!S.rat.prop && !AIRPORTS[S.ap].water; },
   /* the ordinary contract the group is measured against, with the plane in use */
   ref(from, to) { return Missions.quote({ T: CT['c-taxi'], to, alt: to }, from); },
   make(ap = S.ap) {
     const p = G.ship.p, near = AIRPORTS.filter(a => S.lic[a.isl] && !a.water && Strip.ok(p, a) && a.i !== ap && regOf(a.i) === regOf(ap) && apDist(ap, a.i) < 30000), close = near.filter(a => apDist(ap, a.i) < 12000); if (!near.length || !p.seats) return null;
-    const to = pick(close.length && Math.random() < .75 ? close : near).i, each = clamp(Math.round((Casual.MIN + apDist(ap, to) / 280 + rand(-8, 8)) / 5) * 5, Casual.MIN, Casual.MAX), cap = Casual.ref(ap, to) * Casual.SHARE; let n = Math.min(p.seats, pick([1, 2, 2, 3])); while (n > 1 && n * each > cap) n--;
-    return { ap, to, n, each, seats: p.seats, kind: pick(['commuter', 'tourist']), who: pick(Casual.WHO[n - 1]), left: rand(240, 420), P: [] };
+    const to = pick(close.length && Math.random() < .75 ? close : near).i, each = clamp(Math.round((Casual.MIN + apDist(ap, to) / 280 + rand(-8, 8)) / 5) * 5, Casual.MIN, Casual.MAX), kind = pick(['commuter', 'tourist']), cap = Casual.ref(ap, to); let n = Math.max(1, Math.round(p.pax * Demand.share(ap, to, kind, Math.random() * 1e6) * rand(.75, 1))); while (n > 1 && n * each > cap * (n > 3 ? Casual.BIG : Casual.SHARE)) n--;
+    return { ap, to, n, each, seats: p.pax, kind, who: pick(Casual.WHO[Math.min(n, 4) - 1]), left: rand(240, 420), P: [] };
   },
   clear() { const q = Casual.q; if (q) q.P.forEach(x => disposeTree(x.g)); Casual.q = null; },
   update(dt) {
     let q = Casual.q; if (!Casual.open()) { if (q) { Casual.clear(); Casual.next = 6; } return; }
-    if (q && (q.ap !== S.ap || q.n > G.ship.p.seats)) { Casual.clear(); q = null; Casual.next = 2; }
+    if (q && (q.ap !== S.ap || q.n > G.ship.p.pax)) { Casual.clear(); q = null; Casual.next = 2; }
     if (!q) { Casual.next -= dt; if (Casual.next > 0) return; Casual.next = 15; q = Casual.q = Casual.make(); if (!q) return; UI.tracker(); if (!Casual.told && G.ship.onGround) { Casual.told = 1; UI.toast(`${q.who}: waiting at Gate A for a lift to ${AIRPORTS[q.to].n}`); } }
     q.left -= dt; if (q.left <= 0 && !Casual.near()) { Casual.clear(); Casual.next = rand(15, 40); UI.tracker(); return; }
     const A = live.get(q.ap); if (!A) { q.A = null; q.P = []; return; }
-    if (q.A !== A) { q.A = A; q.P = Array.from({ length: q.n }, (_, i) => { const g = buildPax(q.kind), z = SPOT.gateA[1] + 11 + i * 1.7; g.add(tagSprite(AIRPORTS[q.to].c, brand()[0])); g.position.set(312, .1, z); g.rotation.y = Math.PI / 2; A.g.add(g); return { g, x: 305.5 - (i % 2) * .8 }; }); }
+    if (q.A !== A) { q.A = A; q.P = Array.from({ length: Math.min(q.n, 8) }, (_, i) => { const g = buildPax(q.kind), z = SPOT.gateA[1] + 11 + i * (q.n > 3 ? 1.1 : 1.7); g.add(tagSprite(AIRPORTS[q.to].c, brand()[0])); g.position.set(312, .1, z); g.rotation.y = Math.PI / 2; A.g.add(g); return { g, x: 305.5 - (i % 2) * .8 }; }); }
     for (const x of q.P) if (x.g.position.x > x.x) { x.g.position.x = Math.max(x.x, x.g.position.x - dt * 1.6); animPerson(x.g, x.g.position.x > x.x ? 1.6 : 0, dt); }
   },
   near() { const s = G.ship; if (!s.onGround) return false; const g = groundAt(s.pos.x, s.pos.z); return g.a.i === S.ap && Math.hypot(g.lx - SPOT.gateA[0], g.lz - SPOT.gateA[1]) < 60; },

@@ -15,7 +15,7 @@ const CONTRACTS = {
     { k: 'c-sight', ty: 'prop sea', n: 'Sightseeing trip', d: 'Tourists with too many cameras. They tip when the ride is smooth.', pay: .92, pax: ['tourist', 4] },
     { k: 'c-lodge', ty: 'bush sea', n: 'Fishing lodge transfer', d: 'Guests and all their gear, out to the lodge.', pay: .95, pax: ['tourist', 4] },
     { k: 'c-sched', ty: 'reg big', n: 'Scheduled service', d: 'Sell the seats, load the bags and arrive on time.', pay: 1, pax: ['commuter', 4] },
-    { k: 'c-tour', ty: 'reg big', n: 'Holiday charter', d: 'A full load of holidaymakers. They tip when the ride is smooth.', pay: .95, pax: ['tourist', 4] },
+    { k: 'c-tour', ty: 'reg big', n: 'Holiday charter', d: 'Holidaymakers with too much luggage. They tip when the ride is smooth.', pay: .95, pax: ['tourist', 4] },
     { k: 'c-rush', ty: 'prop reg big', n: 'Rush-hour shuttle', d: 'Impatient passengers who pay well to be early.', pay: .72, pax: ['express', 3], rep: 45 },
     { k: 'c-exec', ty: 'biz', n: 'Executive charter', d: 'Bank under 40 degrees and land softly.', pay: .84, pax: ['vip', 2], silk: 1 },
     { k: 'c-star', ty: 'biz', n: 'Film star transfer', d: 'Famous, fussy and generous.', pay: .9, pax: ['vip', 2], silk: 1, rep: 60 },

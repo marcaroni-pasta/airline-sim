@@ -156,7 +156,7 @@ const Duo = {
   /* why not now, or '' */
   why() {
     const f = Pals.f, b = Duo.last(); if (!f || !b || f.away || !b.m) return 'Your friend is not playing yet'; const n = f.n; if (f.v !== VERSION) return 'One of you has an older version of the game'; if (G.mode === 'menu') return 'Start your game first'; if (G.sandbox || G.drill || G.ride) return 'Not during practice, sandbox or a ride'; if (Missions.cur || Gigs.cur) return 'Finish your job first'; if (G.mode !== 'foot' || G.car || G.carry || G.player.sky || G.bail || Shops.in) return `Get out first, then you can fly with ${n}`;
-    if (b.c) return `${n} is driving. Walk to the car to ride along`; if (b.m !== 1) return `${n} must get into the cockpit first. The first one on board is the pilot`; if (!b.a[4] || Math.hypot(...b.v) > 1.5) return `Wait until ${n} has landed and stopped`; const p = PLANES[b.i]; if (!Duo.seats(p)) return `The ${p.n} has only one seat`; if (b.h && b.h[1] >= p.seats && p.seats < 9) return 'Every seat is taken by passengers'; return Math.hypot(b.p[0] - G.player.pos.x, b.p[2] - G.player.pos.z) > 700 ? `Go to the same airport as ${n} first` : '';
+    if (b.c) return `${n} is driving. Walk to the car to ride along`; if (b.m !== 1) return `${n} must get into the cockpit first. The first one on board is the pilot`; if (!b.a[4] || Math.hypot(...b.v) > 1.5) return `Wait until ${n} has landed and stopped`; const p = PLANES[b.i]; if (!Duo.seats(p)) return `The ${p.n} has only one seat`; if (b.h && b.h[1] >= p.pax && p.seats < 9) return 'Every seat is taken by passengers'; return Math.hypot(b.p[0] - G.player.pos.x, b.p[2] - G.player.pos.z) > 700 ? `Go to the same airport as ${n} first` : '';
   },
   /* standing next to the friend's plane, as it is drawn here */
   near() {
