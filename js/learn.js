@@ -276,15 +276,17 @@ const LESSONS = [
     ['Pushback', `When you stand with the nose to the terminal, ${UI.touch ? 'tap Ask for pushback' : 'press I to ask for pushback'}. The yellow tug pushes you back and turns you, so that you can taxi forward. It is free.`],
     ['Why not drive backwards?', 'Most planes have no engine on the wheels. Reverse thrust could do it, but it blows stones and dust at people and into the engines. So airports use a tug.'],
     ['All clear', 'At the end the ground crew walks to the side and waves. Pilots wait for that wave, because then they know nobody is standing near the plane.']] },
-  { k: 'cars', g: 'Flying', n: 'Suitcase train, fuel tanker and tug', d: 'The vehicles that get a big plane ready.', v: 114, secs: () => [
+  { k: 'cars', g: 'Flying', n: 'Suitcase train, fuel tanker and tug', d: 'The vehicles that get a big plane ready.', v: 116, secs: () => [
     ['Only for big planes', 'The suitcase train and the tanker come to airliners and freighters, from the ERJ-145 and the ATR 72 up. Light planes, private jets, fighters, flying boats and helicopters are loaded by hand and filled at the red pump. In real life a Cessna also gets its few bags from the pilot.'],
     ['Loading', `When a job has something to load, ${hint('press 1 for', 'tap')} Load for me. The little train picks everything up at the orange pad and drives to your plane. If the cargo door is high up, a belt loader lifts everything in. It is free, and unloading works the same way.`],
-    ['Every time, by itself', 'Open Settings and turn on: Ground crew loads big planes by itself. It unloads them too. Small planes you still load by hand.'],
+    ['All at once', `Park a big plane inside the yellow gate box first. Then ${hint('press 3 for', 'tap')} All at once: the suitcases, the passengers and the fuel come at the same time. You can also start them one by one, in any order. The job box shows how far each one is. Airlines do this too, because a plane only earns money when it flies.`],
+    ['Who uses which side?', 'Passengers get in on the left side, near the nose. Suitcases go in on the right side. So the two never get in each other\'s way.'],
+    ['Every time, by itself', 'Open Settings and turn on: Ground crew loads big planes by itself. The suitcases then come as soon as you stand at the gate. It unloads cargo too. Small planes you still load by hand.'],
     ['Do it yourself', `You can still carry things: ${hint('press F', 'tap Pick up item')} beside them. Just do not call the crew.`],
     ['The fuel tanker', `${hint('Press 2 for the', 'Tap')} Fuel tanker and it drives to your wing. The button shows the price for a full tank, the same as at the red pump. ${hint('Press 2', 'Tap the button')} again to stop early. Less fuel makes the plane lighter, but you need enough for the trip.`],
     ['Why under the wing?', 'Most planes keep their fuel inside the wings. The weight sits where the lift is made, so the wings bend less.'],
     ['Stay still', 'Do not move while they work. If the plane moves, they stop and drive away. Real ground crews put blocks in front of the wheels for the same reason.'],
-    ['The pushback tug', `The yellow tug pushes you away from the gate. Stand with the nose to the terminal and ${hint('press I for', 'tap')} Ask for pushback.`],
+    ['The pushback tug', `The yellow tug pushes you away from the gate. Stand with the nose to the terminal and ${hint('press I for', 'tap')} Ask for pushback. It waits until the suitcases, passengers and fuel are done.`],
     ['When they cannot come', 'The crew only drives on the apron, the big paved area in front of the terminal. At water airports, and when your plane stands in a tight spot, you load by hand and fill up at the pump.']] },
   { k: 'tower', g: 'Flying', n: 'Talking to the tower', d: 'Ask before you taxi, take off and land.', v: 61, secs: () => [
     ['What the tower does', 'People in the control tower see every plane at the airport. They decide who moves next, so that two planes never use the same runway.'],

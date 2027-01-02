@@ -87,7 +87,12 @@ const Ground = {
     const s = G.ship, N = Ground.NX, M = new Uint8Array(N * Ground.NZ), F = new Uint8Array(N * Ground.NZ), v = [V3(), V3(), V3()], u = s.model.userData, skip = new Set([u.land, u.nav, u.strobe, u.flames]), y0 = groundAt(s.pos.x, s.pos.z).y, c = a.cos, n = a.sin; s.model.updateWorldMatrix(true, true);
     const dot = (x, z, b) => { const i = Math.floor(x - Ground.X0), j = Math.floor(z - Ground.Z0); if (i >= 0 && j >= 0 && i < N && j < Ground.NZ) M[j * N + i] |= b; };
     const walk = o => { if (skip.has(o) || !o.visible) return; if (o.isMesh && !o.isInstancedMesh && !o.material.transparent && o.geometry.attributes.position?.array.length) { const P = o.geometry.attributes.position, I = o.geometry.index, k = I ? I.count : P.count; for (let t = 0; t + 2 < k; t += 3) { let lo = 1e9; for (let q = 0; q < 3; q++) { v[q].fromBufferAttribute(P, I ? I.getX(t + q) : t + q).applyMatrix4(o.matrixWorld); lo = Math.min(lo, v[q].y); } if (lo - y0 > 3.5) continue; const Q = v.map(p => { const dx = p.x - a.x, dz = p.z - a.z; return [dx * c - dz * n, dx * n + dz * c, p.y - y0]; }), m = Math.min(40, Math.ceil(Math.max(Math.hypot(Q[0][0] - Q[1][0], Q[0][1] - Q[1][1]), Math.hypot(Q[0][0] - Q[2][0], Q[0][1] - Q[2][1]), Math.hypot(Q[1][0] - Q[2][0], Q[1][1] - Q[2][1])) / .8)) || 1; for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { const p = i / m, q = j / m, r = 1 - p - q; const y = Q[0][2] * r + Q[1][2] * p + Q[2][2] * q; if (y < 3.5) dot(Q[0][0] * r + Q[1][0] * p + Q[2][0] * q, Q[0][1] * r + Q[1][1] * p + Q[2][1] * q, y < 2.3 ? 3 : 1); } } } for (const q of o.children) walk(q); };
-    walk(s.model); for (let j = 0; j < Ground.NZ; j++) for (let i = 0; i < N; i++) if (M[j * N + i]) for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const I = i + p, J = j + q; if (I >= 0 && J >= 0 && I < N && J < Ground.NZ && p * p + q * q < 6) F[J * N + I] |= M[j * N + i]; } return { M, F, b: 1, ok: new Map() };
+    walk(s.model); for (let j = 0; j < Ground.NZ; j++) for (let i = 0; i < N; i++) if (M[j * N + i]) for (let q = -2; q <= 2; q++) for (let p = -2; p <= 2; p++) { const I = i + p, J = j + q; if (I >= 0 && J >= 0 && I < N && J < Ground.NZ && p * p + q * q < 6) F[J * N + I] |= M[j * N + i]; } Ground.people(M, F); return { M, F, b: 1, ok: new Map() };
+  },
+  /* at the gate: the way of the passengers between the door and the terminal stays free, also before they come */
+  people(M, F) {
+    const B = Missions.board, s = B?.s || Missions.gateStep(), A = Ground.A; if (!s || !B && !Missions.gateOk()) return; const by = Missions.boardBy(), q = { A, by }; let P; A.jet.gate = s.gate; if (by === 'bridge') P = [A.jet.root(), Missions.doorLocal(A)]; else { Missions.route(q); P = q.path; }
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z)) || 1; for (let k = 0; k <= n; k++) { const x = lerp(a.x, b.x, k / n) - Ground.X0, z = lerp(a.z, b.z, k / n) - Ground.Z0; for (let u = -4; u <= 4; u++) for (let w = -4; w <= 4; w++) { const d = u * u + w * w, I = Math.floor(x) + u, J = Math.floor(z) + w; if (d > 17 || I < 0 || J < 0 || I >= Ground.NX || J >= Ground.NZ) continue; F[J * Ground.NX + I] |= 3; if (d < 6) M[J * Ground.NX + I] |= 3; } } }
   },
   /* may something stand here? r: how much room it needs beside buildings, fat: also keep away from the plane */
   free(W1, x, z, fat, r = 1.5) {
@@ -125,7 +130,14 @@ const Ground = {
   /* airliners from the ERJ-145 up, and freighters. Not light planes, private jets, fighters, flying boats or helicopters */
   big: (p = G.ship?.p) => !!p && (/^(big|cargo)$/.test(p.type) || p.type === 'reg' && p.len > 20),
   held: () => !!Ground.L || !!Ground.F && Ground.F.ph < 3 && Ground.F.ph > 0 || Ground.V && Object.values(Ground.V).some(v => v.back),
-  ok() { const s = G.ship; if (!S || !s || !Ground.A || !Ground.big() || !/^(plane|foot)$/.test(G.mode) || G.car || !s.onGround || s.speed > .6 || s.dead || s.ditch || G.crash || G.ride || G.bail || G.walk || G.drill || G.player.sky || Ramp.job || Learn.first() || window.Shops?.in) return false; const g = groundAt(s.pos.x, s.pos.z); return g.a === Ground.A.a && !g.a.water && g.type !== 'runway' && g.lx > 62 && g.lx < 303 && Math.abs(g.lz) < 212; },
+  ok() { const s = G.ship; if (!S || !s || !Ground.A || !Ground.big() || !/^(plane|foot)$/.test(G.mode) || G.car || !s.onGround || s.speed > .6 || s.dead || s.ditch || G.crash || G.ride || G.bail || G.walk || G.drill || G.player.sky || Ramp.job || s.model.position.distanceToSquared(s.pos) > 9 /* just moved by the tow truck, not drawn there yet */ || Learn.first() || window.Shops?.in) return false; const g = groundAt(s.pos.x, s.pos.z); return g.a === Ground.A.a && !g.a.water && g.type !== 'runway' && g.lx > 62 && g.lx < 303 && Math.abs(g.lz) < 212; },
+  /* a big plane does everything at the gate: its boarding step, while the suitcases still have to come */
+  gate: () => G.mode === 'plane' && !Ground.L && Ground.big() && !AIRPORTS[Missions.step?.ap]?.water && Missions.pair() || null,
+  /* suitcases, passengers and fuel together */
+  canAll: () => !!Missions.pair() && Missions.gateOk() && Ground.canLoad(),
+  all() { if (!Ground.canAll()) return; Ground.load(); if (Ground.canFuel()) Ground.fill(); Missions.startBoard(); },
+  /* passengers in, suitcases still outside: stay here */
+  wait() { const M = Missions.cur; return M?.st[M.i]?.k === 'load' && !!M.st[M.i + 1]?.ok && Ground.canLoad(); },
   key: () => `${Ground.A?.a.i} ${G.ship.pos.x.toFixed(0)} ${G.ship.pos.z.toFixed(0)}`,
   canLoad() { const q = Missions.step; return !Ground.L && !!q && /^(un)?load$/.test(q.k) && q.type !== 'sample' && Ground.ok() && q.ap === Ground.A.a.i && Ground.no.load !== Ground.key(); },
   canFuel() { const s = G.ship; return !Ground.F && !G.pumpT && !!s && s.fuel < s.cap * .985 && Ground.ok() && Ground.no.fuel !== Ground.key(); },
@@ -220,25 +232,32 @@ const Ground = {
   tick(dt) {
     if (Ground.A && live.get(Ground.A.a.i) !== Ground.A) { Ground.stop(1); Ground.A = Ground.g = Ground.V = null; } const n = S && G.mode !== 'menu' ? nearestAirport(G.focus.x, G.focus.z) : null, A = n && n.d < 900 && !n.a.water && (!n.a.strip || Ground.big()) ? live.get(n.a.i) : null; if (!A) { if (Ground.A && (!n || n.d > 1100 || n.a !== Ground.A.a || n.a.strip)) Ground.drop(); return Ground.show(0); }
     if (Ground.A !== A) Ground.build(A); const d = camera.position.distanceTo(_a.set(0, 0, 0).applyMatrix4(A.g.matrixWorld).add(V3(0, 0, 0))), L = Ground.g, far = d > [650, 800, 1000][SET.quality ?? 1]; if (L.visible === far) L.visible = !far; const blink = performance.now() % 900 < 450; for (const k in Ground.V) { const v = Ground.V[k]; Ground.move(v, dt); if (v.m.userData.lamp) v.m.userData.lamp.visible = Ground.busy(v) ? blink || W.lights > .3 : W.lights > .3; }
-    if (Ground.L) Ground.tickLoad(dt); else if (Ground.V.belt.m.userData.k > .061) Ground.tilt(Ground.V.belt.m, Math.max(.06, Ground.V.belt.m.userData.k - dt * .3)); if (Ground.F) Ground.tickFuel(dt); if (SET.crew && !UI.scr && (Ground.au = (Ground.au || 0) + dt) > 1.5) { Ground.au = 0; if (Ground.canLoad()) Ground.load(); } Ground.show(dt);
+    if (Ground.L) Ground.tickLoad(dt); else if (Ground.V.belt.m.userData.k > .061) Ground.tilt(Ground.V.belt.m, Math.max(.06, Ground.V.belt.m.userData.k - dt * .3)); if (Ground.F) Ground.tickFuel(dt); if (SET.crew && !UI.scr && (Ground.au = (Ground.au || 0) + dt) > 1.5) { Ground.au = 0; if (Ground.canLoad() && (!Ground.gate() || Missions.gateOk() || Missions.board)) Ground.load(); } Ground.show(dt);
   },
   /* the two buttons */
   show(dt) {
     if (dt && (Ground.sw = (Ground.sw || 0) - dt) > 0) return; Ground.sw = .2; const e = $('crewb'); if (!e) return; if (!e.onpointerdown) e.onpointerdown = v => { const b = v.target.closest('button'); if (!b) return; v.stopPropagation(); v.preventDefault(); Ground.press(b.dataset.k); }; const open = Ground.A && !UI.scr && !G.crash && !Photo.on && !Replay.on, F = Ground.F, K = Ground.keys() ? k => `<kbd>${k}</kbd>` : () => ''; let h = '';
-    if (open) { if (Ground.canLoad()) h += `<button data-k="load"><i></i>${Missions.step.k === 'unload' ? 'Unload for me' : 'Load for me'}${K(1)}</button>`; if (F) h += `<button data-k="fuel" class="on"><i></i>${F.ph < 2 ? 'Cancel fuel' : `Stop at ${Math.round(G.ship.fuel / G.ship.cap * 100)}%`}${K(2)}</button>`; else if (Ground.canFuel()) { const c = Ground.price(); h += `<button data-k="fuel"><i></i>Fuel tanker${G.sandbox || Fleet.type(S.act) === 0 && S.cash < c ? '' : `: ${fmt(c)}`}${K(2)}</button>`; } }
+    if (open) { if (Ground.canAll()) { const c = !F && Ground.canFuel() && !G.sandbox ? Ground.price() : 0; h += `<button data-k="all" class="all"><i></i>All at once${c ? `: ${fmt(c)}` : ''}${K(3)}</button>`; } if (Ground.canLoad()) h += `<button data-k="load"><i></i>${Missions.step.k === 'unload' ? 'Unload for me' : 'Load for me'}${K(1)}</button>`; if (F) h += `<button data-k="fuel" class="on"><i></i>${F.ph < 2 ? 'Cancel fuel' : `Stop at ${Math.round(G.ship.fuel / G.ship.cap * 100)}%`}${K(2)}</button>`; else if (Ground.canFuel()) { const c = Ground.price(); h += `<button data-k="fuel"><i></i>Fuel tanker${G.sandbox || Fleet.type(S.act) === 0 && S.cash < c ? '' : `: ${fmt(c)}`}${K(2)}</button>`; } }
     if (h !== Ground.h) { Ground.h = h; e.innerHTML = h; e.hidden = !h; }
   },
   keys: () => !UI.touch && !(window.Team?.on?.()),
-  press(k) { if (k === 'load') Ground.load(); else Ground.fill(); Ground.sw = 0; Ground.show(0); }
+  press(k) { if (k === 'all') Ground.all(); else if (k === 'load') Ground.load(); else Ground.fill(); Ground.sw = 0; Ground.show(0); }
 };
 
 /* the other parts of the game ask these, so they learn about the crew here */
 {
   const end = Game.endFuel, text = Missions.text, target = Missions.target, path = Ramp.path, clear = Missions.clear;
-  Game.endFuel = () => { if (!Ground.pump) end(); }; Ramp.path = () => Ground.held() ? null : path(); Missions.clear = () => { if (Ground.L) Ground.stop(1); clear(); };
-  Missions.target = () => Ground.L ? null : target();
-  const way = TaxiPath.want; TaxiPath.want = () => Ground.held() ? null : way(); // no arrows while they work
-  Missions.text = () => { const J = Ground.L, t = text(); if (J) { const n = J.I.filter(o => J.un ? o.c.st === 'done' : o.c.st === 'plane').length; return [`${J.un ? 'Unloading' : 'Loading'}: ${n} of ${J.I.length}`, 'The ground crew does it for you. Hold position']; } if (Ground.canLoad()) t[1] = `${UI.touch ? 'Tap' : 'Press 1:'} ${Missions.step.k === 'unload' ? 'Unload' : 'Load'} for me, or carry it yourself`; return t; };
-  addEventListener('keydown', e => { if (e.repeat || UI.scr || G.paused || G.mode === 'menu' || !Ground.keys() || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'Digit1' && Ground.canLoad()) Ground.press('load'); else if (e.code === 'Digit2' && (Ground.F || Ground.canFuel())) Ground.press('fuel'); });
+  Game.endFuel = () => { if (!Ground.pump) end(); }; Ramp.path = () => Ground.held() || Ground.F || Ground.wait() ? null : path(); Missions.clear = () => { if (Ground.L) Ground.stop(1); clear(); };
+  Missions.target = () => { if (Ground.L) return null; const b = Ground.gate(); if (!b) return Ground.wait() ? null : target(); if (Missions.board || Missions.gateOk()) return null; const g = b.gate ? SPOT.gateB : SPOT.gateA, a = AIRPORTS[b.ap]; return groundAt(G.ship.pos.x, G.ship.pos.z).a === a ? { p: toWorld(a, g[0], 5, g[1]), t: b.gate ? 'Gate B' : 'Gate A' } : target(); };
+  const way = TaxiPath.want; TaxiPath.want = () => Ground.held() || Ground.wait() ? null : way(); // no arrows while they work
+  /* the job box: who is busy at the plane right now */
+  Missions.text = () => {
+    const J = Ground.L, B = Missions.board, F = Ground.F?.ph === 2, t = text(), P = [], tap = UI.touch ? 'Tap' : 'Press'; if (J) { const n = J.I.filter(o => J.un ? o.c.st === 'done' : o.c.st === 'plane').length; P.push([J.I[0].c.type === 'bag' ? 'Suitcases' : 'Cargo', `${n} of ${J.I.length}`]); } if (B) P.push([B.out ? 'Still on board' : 'Passengers', `${Demand.aboard(B)} of ${B.s.n}`]); if (F && (J || B)) P.push(['Fuel', `${Math.round(G.ship.fuel / G.ship.cap * 100)}%`]);
+    if (P.length > 1) return [B?.out ? 'At the gate' : 'Getting the plane ready', P.map(p => p.join(' ')).join(', ') + '. Hold position']; if (J) return [`${J.un ? 'Unloading' : 'Loading'}: ${P[0][1]}`, Missions.gateOk() ? `${tap} ${UI.touch ? 'Pick up pax' : 'P'}: the passengers can come in now` : 'The ground crew does it for you. Hold position'];
+    const can = Ground.canLoad(), b = Ground.gate(), one = UI.touch ? 'Load for me' : '1'; if (B && !B.out && Missions.step?.k === 'load') return [`On board: ${P[0][1]}`, can ? `${tap} ${one}: the suitcases can come in now` : 'Load the suitcases while they walk in'];
+    if (b && Ground.A) { if (Ground.canAll()) { t[0] = `Load and board at Gate ${b.gate ? 'B' : 'A'}`; t[1] = `${tap} ${UI.touch ? 'All at once' : '3'}: suitcases, passengers and fuel together`; } else if (!Missions.gateOk()) { t[0] = `Load and board at Gate ${b.gate ? 'B' : 'A'}`; t[1] = 'Stop inside the yellow gate box. Suitcases, passengers and fuel all come to you there'; } return t; }
+    if (can) t[1] = `${UI.touch ? 'Tap' : 'Press 1:'} ${Missions.step.k === 'unload' ? 'Unload' : 'Load'} for me, or carry it yourself`; return t;
+  };
+  addEventListener('keydown', e => { if (e.repeat || UI.scr || G.paused || G.mode === 'menu' || !Ground.keys() || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.code === 'Digit1' && Ground.canLoad()) Ground.press('load'); else if (e.code === 'Digit3' && Ground.canAll()) Ground.press('all'); else if (e.code === 'Digit2' && (Ground.F || Ground.canFuel())) Ground.press('fuel'); });
 }
 window.Ground = Ground;

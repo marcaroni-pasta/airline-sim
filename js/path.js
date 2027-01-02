@@ -8,7 +8,7 @@ const TaxiPath = {
   /* which way should be shown now? go: 'hold' (to the line), 'up' (onto the runway), 'in' (to the stand) */
   want() {
     const s = G.ship; if (SET.path === false || G.mode !== 'plane' || !s || !s.onGround || s.dead || s.p.heli || s.ditch || G.crash || G.drill || G.ride || G.bail || G.walk || Missions.board || Ramp.job) return null; const g = groundAt(s.pos.x, s.pos.z), a = g.a, A = live.get(a.i); if (!A || a.water || g.type === 'terrain' || Math.abs(g.lz) > a.len / 2 + 80 || g.lx < (a.mega ? -1050 : -60) || g.lx > 312 || Lay.run(s, g).a !== a) return null;
-    const w = { a, A, x: g.lx, z: g.lz, tz: TaxiPath.tz(a) }, on = Math.abs(g.lx) < RW || Mega.on2(a, g.lx), q = Missions.step, free = SET.twr === false || a.strip === 1, k = free ? '' : Tower.ok?.a.i === a.i ? Tower.ok.k : ''; w.need = s.runway ? s.runway() : 0;
+    const w = { a, A, x: g.lx, z: g.lz, tz: TaxiPath.tz(a) }, on = Math.abs(g.lx) < RW || Mega.on2(a, g.lx), q = Ground.gate() || Missions.step, free = SET.twr === false || a.strip === 1, k = free ? '' : Tower.ok?.a.i === a.i ? Tower.ok.k : ''; w.need = s.runway ? s.runway() : 0;
     const spot = q && q.ap === a.i ? /board/.test(q.k) ? q.gate ? SPOT.gateB : SPOT.gateA : /load/.test(q.k) && q.type !== 'sample' ? [230, 112] : null : a.mega && g.lx < -60 && !(q && q.ap === a.i) ? SPOT.gateA : null;
     if (spot && (!on || s.speed < 24 || k === 'in')) { if (Math.hypot(g.lx - spot[0], g.lz - spot[1]) < 14) return null; w.go = 'in'; w.to = spot; w.on = on; return w; }
     if (on && s.speed > 24 || g.lx < -60) return null;

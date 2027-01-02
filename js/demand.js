@@ -34,7 +34,7 @@ const Demand = {
   fill: (p, seats, n) => !n || !seats ? 0 : seats >= p.pax || p.pax < 10 ? Math.min(n, seats) : Math.max(1, Math.min(seats > 20 ? Math.floor(seats * .97) : seats, Math.round(seats * n / p.pax))),
   /* ---- the queue: one figure for every passenger. Small groups are the detailed people; a crowd is drawn in one go, several side by side ---- */
   queue(B, type, tag) {
-    const br = B.by === 'bridge', v = br ? .42 : 6.5, L = br ? 1 : B.len[B.len.length - 1], n = B.s.n, big = n > Demand.FEW, per = br ? .085 : 1.35; B.n = B.V = n; B.v = v; B.L = L; B.pr = 0; B.rows = big ? clamp(Math.ceil(n * per / v / 15), 1, br ? 4 : 2) : 1; B.sp = big ? per / B.rows : br ? .16 : 1.7;
+    const br = B.by === 'bridge', v = br ? .42 : 6.5, L = br ? 1 : B.len[B.len.length - 1], n = B.s.n, big = n > Demand.FEW, per = br ? .085 : 1.35; B.n = B.V = n; B.v = v; B.L = L; B.pr = 0; B.rows = big ? clamp(Math.ceil(n * per / v / 15), 1, br ? 4 : 2) : 1; B.sp = big ? per / B.rows : br ? .16 : 1.7; if (Ground.L && !B.out) B.sp = clamp((32 * v - L) / n, B.sp, B.sp * 2.5); /* the crew needs half a minute, so nobody has to hurry */
     if (big) { B.crowd = Demand.crowd(Math.min(n, Math.floor(L / B.sp) + 2), type); B.A.g.add(B.crowd.g); B.list = [{ g: B.crowd.g }]; return; }
     const sign = tag && tagSprite(tag, brand()[0]); B.list = Array.from({ length: Math.min(n, Math.floor(L / B.sp) + 2) }, (_, i) => { const g = buildPax(type); if (sign) g.add(i ? sign.clone() : sign); g.visible = false; if (LITE) g.traverse(o => { o.castShadow = false; }); B.A.g.add(g); return { g }; });
   },
