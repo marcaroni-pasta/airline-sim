@@ -1,22 +1,24 @@
 'use strict';
 /* Planes that look alive: wings that bend with the lift they carry, white trails, tyre smoke and spray. Only for the looks: nothing here changes the flying. */
-const BEND = { big: .034, cargo: .026, reg: .02, biz: .02, mil: .007, prop: .007, bush: .006, sea: .009, 20: .02, 28: .05, 31: .046 };
+/* how far the wing tips rise between standing still and level flight, in metres. Wings bend in step with the load, so this is what the real wing did in its breaking test
+   (787 about 7.6 m, A350 about 5.2 m, A380 about 7.4 m at 3.75 times the normal load) divided by 3.75. By plane number; the others by type, as a share of the span */
+const BEND = { 13: .12, 14: .25, 15: .45, 16: .2, 17: .5, 18: .35, 19: 1.9, 20: .35, 21: 1.8, 22: .8, 23: 1.8, 25: .08, 28: 1.1, 30: .5, 31: .55, 32: 1.6, 33: 1.9, 39: .55, 40: 1.5, 41: 1.4 }, STIFF = { big: .018, cargo: .012, reg: .009, biz: .008, mil: .003, prop: .003, bush: .002, sea: .004 };
 const Lively = {
   m: null, F: null,
   /* a copy of a shared material whose far ends move up and down: height grows with the square of the distance from the body */
   mat(src, F) { const m = src.clone(); m.onBeforeCompile = o => { src.onBeforeCompile(o); o.uniforms.uB = F.uB; o.uniforms.uR = F.uR; o.vertexShader = 'uniform vec2 uB;uniform vec2 uR;\n' + o.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat bx=max(0.,abs(position.x)-uR.x)/uR.y;transformed.y+=(position.x<0.?uB.x:uB.y)*bx*bx;'); }; m.customProgramCacheKey = () => 'bend' + src.customProgramCacheKey(); return m; },
   fit(s) {
-    const m = s.model, u = m.userData, p = s.p, F = Lively.F; if (F) F.mats.forEach(q => q.dispose()); Lively.m = m; if (p.heli || !u.gear) return Lively.F = null; const R = p.rad || 1, H = Math.max(1, p.span / 2 - R), N = Lively.F = { uB: { value: new THREE.Vector2() }, uR: { value: new THREE.Vector2(R, H) }, amp: p.span * (BEND[p.i] || BEND[p.type] || .01), y: 0, v: 0, mats: [], R, H, move: [] };
+    const m = s.model, u = m.userData, p = s.p, F = Lively.F; if (F) F.mats.forEach(q => q.dispose()); Lively.m = m; if (p.heli || !u.gear) return Lively.F = null; const R = p.rad || 1, H = Math.max(1, p.span / 2 - R), N = Lively.F = { uB: { value: new THREE.Vector2() }, uR: { value: new THREE.Vector2(R, H) }, amp: BEND[Fleet.type(p.i)] || p.span * (STIFF[p.type] || .004), y: 0, v: 0, n: 0, mats: [], R, H, move: [] };
     const A = Lively.mat(MAT.plane, N), B = Lively.mat(MAT.flat, N); N.mats.push(A, B); for (const o of m.children) if (o.isMesh && o.material === MAT.plane) o.material = A; else if (o === u.revs) o.material = B;
     for (const o of [...u.props.map(q => q.m), ...u.sbs.map(q => q.g), ...u.flames]) if (o && Math.abs(o.position.x) > R) N.move.push([o, o.position.y]);
     N.pts = [u.nav, u.strobe].map(o => [o, Array.from(o.geometry.attributes.position.array)]);
   },
   at: (F, x) => { const k = Math.max(0, Math.abs(x) - F.R) / F.H; return (x < 0 ? F.uB.value.x : F.uB.value.y) * k * k; },
   pose(dt) {
-    const s = G.ship; if (!s?.model) return; if (Lively.m !== s.model) Lively.fit(s); const F = Lively.F; if (!F) return; dt = Math.min(dt, .05); const n = clamp(s.dead ? 0 : s.n || 0, -1.5, 3.2), want = F.amp * (s.onGround ? Math.min(n, 1) - .35 : n - .35), w = clamp(34 / Math.sqrt(s.p.span + 4), 3, 9); for (let i = 0; i < 2; i++) { F.v += ((want - F.y) * w * w - F.v * w * .42) * dt / 2; F.y += F.v * dt / 2; } F.y = clamp(F.y, -F.amp * 2, F.amp * 3.4);
-    const r = clamp((s.w?.r || 0) * F.amp * .35, -F.amp * .5, F.amp * .5); F.uB.value.set(F.y - r, F.y + r); for (const [o, y] of F.move) o.position.y = y + Lively.at(F, o.position.x); for (const [o, P] of F.pts) { const a = o.geometry.attributes.position; for (let i = 0; i < 2; i++) if (a.getX(i)) a.setY(i, P[i * 3 + 1] + Lively.at(F, a.getX(i))); a.needsUpdate = true; }
+    const s = G.ship; if (!s?.model) return; if (Lively.m !== s.model) Lively.fit(s); const F = Lively.F; if (!F) return; dt = Math.min(dt, .05); const n = F.n += (clamp(s.dead ? 0 : s.n || 0, -1, 2.5) - F.n) * (1 - Math.exp(-dt * 5)), want = F.amp * ((s.onGround ? Math.min(n, 1) : n) - .35), w = clamp(40 / Math.sqrt(s.p.span + 4), 4, 10); /* a heavy wing full of fuel follows slowly and does not swing on */ for (let i = 0; i < 2; i++) { F.v += ((want - F.y) * w * w - F.v * w * 1.5) * dt / 2; F.y += F.v * dt / 2; } F.y = clamp(F.y, -F.amp * 1.2, F.amp * 2.2);
+    const r = clamp((s.w?.r || 0) * F.amp * .12, -F.amp * .1, F.amp * .1); F.uB.value.set(F.y - r, F.y + r); for (const [o, y] of F.move) o.position.y = y + Lively.at(F, o.position.x); for (const [o, P] of F.pts) { const a = o.geometry.attributes.position; for (let i = 0; i < 2; i++) if (a.getX(i)) a.setY(i, P[i * 3 + 1] + Lively.at(F, a.getX(i))); a.needsUpdate = true; }
   },
-  bump(sink) { const F = Lively.F; if (F) F.v -= Math.min(5, sink) * F.amp * 1.6; },
+  bump(sink) { const F = Lively.F; if (F) F.v -= Math.min(5, sink) * F.amp * .7; },
   /* ---- ribbons in the air that always face the camera ---- */
   R: [],
   ribbon(n) { const g = new THREE.BufferGeometry(), I = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 8), 4).setUsage(THREE.DynamicDrawUsage)); for (let i = 0; i < n - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2); g.setIndex(I); const m = new THREE.Mesh(g, Lively.rm ||= new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.frustumCulled = false; m.renderOrder = 6; m.visible = false; scene.add(m); return { m, n, L: [] }; },
