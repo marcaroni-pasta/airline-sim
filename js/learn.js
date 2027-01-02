@@ -175,7 +175,8 @@ const LESSONS = [
     ['On the ground too', 'A side wind pushes on the tail fin during takeoff and landing, and the nose slowly swings into the wind, like a weathervane. Steer gently against it.'],
     ['The windsock', 'The orange sock beside the runway points the way the wind is blowing. The straighter it stands out, the stronger the wind.'],
     ['Real life', 'Every airliner has a limit for side wind, often around 35 knots. Above it, the crew waits or picks another runway or airport.']] },
-  { k: 'plan', g: 'Flying', n: 'Planning a flight', d: 'Cruising height, wind, ice, fuel and the backup airport.', v: 92, secs: s => [
+  { k: 'plan', g: 'Flying', n: 'Planning a flight', d: 'Cruising height, wind, ice, fuel and the backup airport.', v: 107, secs: s => [
+    ['See your plan at a glance', `The picture at the top of the plan shows your flight from the side: up, along, down, and the dotted way to your backup. While you fly, the job box shows the plane moving from one airport to the other, what to do now and the time left. ${T ? 'Tap' : 'Click'} the box to see the whole plan with the fuel you will have when you land.`],
     ['Why pilots plan', 'Most of the hard decisions of a flight are easier at a desk than in the air. A plan makes sure you always have enough height, enough fuel and somewhere else to land.'],
     ['Wind and height', 'The wind is different at every height. A tailwind carries you along, so you arrive sooner and burn less. A headwind does the opposite. The plan shows both for your route.'],
     ['High or low', 'High up the air is thin, so there is less drag and cruising costs less fuel. But climbing costs extra. On a short trip you hardly cruise at all, so a low height wins. On a long trip a high one does.'],
