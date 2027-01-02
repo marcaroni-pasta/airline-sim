@@ -30,10 +30,10 @@ const Riders = {
   pick(p, seats, n, few, R) { const L = [...seats]; if (!few) for (let i = L.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [L[i], L[j]] = [L[j], L[i]]; } return L.slice(0, Demand.fill(p, seats.length, n)); },
   build(u, n, kind) {
     Riders.drop(); const p = u.p, k = p.k, h = u.hull, seats = u.riders || [], R = rng(n * 131 + p.i * 17 + 5), few = seats.length <= p.seats + 3, C = Array.from({ length: 260 }, () => Riders.look(kind, R));
-    const L = Riders.pick(p, seats, n, few, R); const near = seats[0]?.[2] ?? 0, b = new Bag(), a = Riders.a = [0]; Riders.set = L.map((s, i) => [s, C[i % 260]]); L.forEach((s, i) => { Riders.sit(b, [s[0], s[1], h.Z(s[2]), s[3], s[4], s[5]], C[i % 260], !few && s[2] > near + 4, R); a.push(b.count); });
+    const L = Riders.pick(p, seats, n, few, R); const near = seats[0]?.[2] ?? 0, b = new Bag(), a = Riders.a = [0]; Riders.set = L.map((s, i) => [s, C[i % 260]]); L.forEach((s, i) => { if (!s.dk) Riders.sit(b, [s[0], s[1], h.Z(s[2]), s[3], s[4], s[5]], C[i % 260], !few && s[2] > near + 4, R); a.push(b.count); });
     for (let i = 0; i < b.c.length; i++) b.c[i] *= .82; for (let i = 0; i < b.p.length; i++) b.p[i] *= k; if (b.count && cockpit) { const m = Riders.inn = b.mesh(CAB, false); m.layers.set(1); cockpit.add(m); }
     // seen from outside: the same people, but in a big cabin only those next to a window
-    const o = new Bag(), e = Riders.b = [0], wide = Math.max(...seats.map(r => Math.abs(r[0]))), F = Riders.set.filter(([r]) => few && !p.spec.whale || (p.spec.pw || p.spec.pw2) && Math.abs(r[0]) > wide - .3); F.forEach(([r, c]) => { Riders.sit(o, [r[0], r[1], h.Z(r[2]), r[3], r[4], r[5]], c, !few, R); e.push(o.count); });
+    const o = new Bag(), e = Riders.b = [0], wide = Math.max(...seats.map(r => Math.abs(r[0]))), F = Riders.set.filter(([r]) => few && !p.spec.whale || (p.spec.pw || p.spec.pw2) && (r.win ?? Math.abs(r[0]) > wide - .3)); F.forEach(([r, c]) => { Riders.sit(o, [r[0], r[1], h.Z(r[2]), r[3], r[4], r[5]], c, !few, R); e.push(o.count); });
     if (u.hole && F.length < n) { Riders.sit(o, [0, u.hole[0], h.Z(u.hole[1]), .44], C[0], 0, R); e.push(o.count); } for (let i = 0; i < o.p.length; i++) o.p[i] *= k; if (o.count) { const m = Riders.out = o.mesh(MAT.inn, false); G.ship.model.add(m); }
   },
   /* the pilots: whole figures in their seats, and at the windscreen from outside */

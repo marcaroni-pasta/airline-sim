@@ -81,10 +81,10 @@ const Missions = {
     const B = Missions.board; if (!B) return; B.t += dt; G.ship.thr = 0; const done = () => { B.list.forEach(q => disposeTree(q.g)); if (B.st) disposeTree(B.st); Missions.board = null; Missions.next(); };
     if (B.by !== 'bridge') {
       B.k = clamp(B.k + (B.ending ? -dt : dt) / (B.st ? 2.6 : .3), 0, 1); if (B.st) B.st.position.copy(B.top).addScaledVector(B.o, (1 - sstep(0, 1, B.k)) * 16); if (B.ending) { if (B.k <= 0) done(); return; } if (B.k < 1) return;
-      const left = Demand.move(B, dt, (g, w) => { const x = B.out ? B.L - w : w; let i = 1; while (i < B.len.length - 1 && B.len[i] < x) i++; const a = B.path[i - 1], b = B.path[i]; g.position.lerpVectors(a, b, (x - B.len[i - 1]) / Math.max(.01, B.len[i] - B.len[i - 1])); g.rotation.y = Math.atan2(a.x - b.x, a.z - b.z) + (B.out ? Math.PI : 0); animPerson(g, 4, dt); });
+      const left = Demand.move(B, dt, 4, (g, w) => { const x = B.out ? B.L - w : w; let i = 1; while (i < B.len.length - 1 && B.len[i] < x) i++; const a = B.path[i - 1], b = B.path[i]; g.position.lerpVectors(a, b, (x - B.len[i - 1]) / Math.max(.01, B.len[i] - B.len[i - 1])); g.rotation.y = Math.atan2(a.x - b.x, a.z - b.z) + (B.out ? Math.PI : 0); });
       if (!left) { B.ending = 1; if (B.st) SFX.jetway(); } return;
     }
-    if (B.A.jet.k < 1 && !B.ending) return; const r = B.A.jet.root().setX(311), e = B.A.jet.end; const d = _a.copy(e).sub(r), left = Demand.move(B, B.ending ? 0 : dt, (g, u) => { g.position.lerpVectors(r, e, B.out ? 1 - u : u); g.position.y += .15; g.rotation.y = Math.atan2(-d.x, -d.z) + (B.out ? Math.PI : 0); animPerson(g, 3.2, dt); }); if (!left && !B.ending) { B.ending = 1; B.A.jet.want = 0; SFX.jetway(); } if (B.ending && B.A.jet.k <= .02) done();
+    if (B.A.jet.k < 1 && !B.ending) return; const r = B.A.jet.root().setX(311), e = B.A.jet.end; const d = _a.copy(e).sub(r), left = Demand.move(B, B.ending ? 0 : dt, 3.2, (g, u) => { g.position.lerpVectors(r, e, B.out ? 1 - u : u); g.position.y += .15; g.rotation.y = Math.atan2(-d.x, -d.z) + (B.out ? Math.PI : 0); }); if (!left && !B.ending) { B.ending = 1; B.A.jet.want = 0; SFX.jetway(); } if (B.ending && B.A.jet.k <= .02) done();
   },
   /* ---- per-frame rules ---- */
   update(dt) {

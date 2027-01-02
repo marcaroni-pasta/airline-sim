@@ -9,7 +9,7 @@ const Clean = {
   left: () => Missions.cur?.lit?.filter(q => !q.ok).length ?? 0,
   /* one piece in every stretch of the cabin, so the last row is never forgotten. [x, y, z back from the nose] in the plane's own metres */
   spread() {
-    const M = Missions.cur, u = Aboard.u(); if (M.lit) return M.lit; const S1 = [...u.riders].sort((a, b) => a[2] - b[2] || a[0] - b[0]), n = clamp(Math.round(S1.length * .2) + 5, 6, 32), out = [];
+    const M = Missions.cur, u = Aboard.u(); if (M.lit) return M.lit; const S1 = u.riders.filter(r => !r.dk).sort((a, b) => a[2] - b[2] || a[0] - b[0]), n = clamp(Math.round(S1.length * .2) + 5, 6, 32), out = [];
     for (let i = 0; i < n; i++) {
       const a = i / n * S1.length, r = S1[Math.min(S1.length - 1, i === n - 1 ? S1.length - 1 : Math.floor(a + Math.random() * S1.length / n))], q = Math.random(), t = Math.floor(Math.random() * 6), side = Math.abs(r[4] || 0) > 1, o = { t, a: rand(-.9, .9), ok: 0 };
       if (q > .78) { for (let j = 0; j < 24 && o.x == null; j++) { const x = r[0] + (j % 2 ? 1 : -1) * j * .09; if (Aboard.free(x, r[2] - .2)) Object.assign(o, { x, y: r[1] + .02, z: r[2] - .2 }); } }
@@ -22,7 +22,7 @@ const Clean = {
     if (!Clean.on()) return; if (!Clean.walks()) return UI.show('clean'); if (G.mode !== 'plane') Game.board(); if (G.walk) return; Clean.spread(); Aboard.go(); if (!G.walk) return; if (!Missions.cur.litT) { Missions.cur.litT = 1; UI.toast(`Walk to the last row and pick up everything: ${Clean.left()} pieces`); }
   },
   near() {
-    const w = G.walk; if (!w || !Clean.on() || !Missions.cur.lit) return null; const fx = -Math.sin(w.yaw), fz = -Math.cos(w.yaw); let b = null, bd = 9; for (const q of Missions.cur.lit) { if (q.ok) continue; const dx = q.x - w.x, dz = q.z - w.z, d = Math.hypot(dx, dz); if (d > Clean.REACH) continue; const v = d - .5 * (dx * fx + dz * fz) / Math.max(.3, d); if (v < bd) { bd = v; b = q; } } return b;
+    const w = G.walk; if (!w || w.dk || !Clean.on() || !Missions.cur.lit) return null; const fx = -Math.sin(w.yaw), fz = -Math.cos(w.yaw); let b = null, bd = 9; for (const q of Missions.cur.lit) { if (q.ok) continue; const dx = q.x - w.x, dz = q.z - w.z, d = Math.hypot(dx, dz); if (d > Clean.REACH) continue; const v = d - .5 * (dx * fx + dz * fz) / Math.max(.3, d); if (v < bd) { bd = v; b = q; } } return b;
   },
   action() { const q = Clean.near(); return q ? [`Pick up the ${Clean.KIND[q.t]}`, () => Clean.take(q)] : null; },
   take(q) {
@@ -31,7 +31,7 @@ const Clean = {
   },
   /* a marker over the closest piece */
   target() {
-    if (!G.walk || !Missions.cur?.lit) return null; const w = G.walk, m = G.ship.model, h = Aboard.u().hull; let b = null, bd = 1e9; for (const q of Missions.cur.lit) if (!q.ok) { const d = Math.hypot(q.x - w.x, q.z - w.z); if (d < bd) { bd = d; b = q; } } if (!b) return null; return { p: m.localToWorld(V3(b.x, b.y + .3, h.Z(b.z))), t: `${Clean.left()} left` };
+    if (!G.walk || !Missions.cur?.lit) return null; const w = G.walk, m = G.ship.model, h = Aboard.u().hull; if (w.dk) { const c = Aboard.c(); return { p: m.localToWorld(V3(1, c.ff + 1.3, h.Z(c.sz))), t: 'Upstairs' }; } let b = null, bd = 1e9; for (const q of Missions.cur.lit) if (!q.ok) { const d = Math.hypot(q.x - w.x, q.z - w.z); if (d < bd) { bd = d; b = q; } } if (!b) return null; return { p: m.localToWorld(V3(b.x, b.y + .3, h.Z(b.z))), t: `${Clean.left()} left` };
   },
   text() {
     const k = (d, m) => UI.touch ? m : d; if (!Clean.walks()) return ['Clean the cabin', `Stay parked and tidy up: ${k('E', 'Clean the cabin')}`];
