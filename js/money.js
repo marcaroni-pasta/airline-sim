@@ -56,11 +56,11 @@ const Biz = {
   meter: () => { const r = Biz.b.rep; return `<div class="rep"><div><b>Reputation: ${Biz.repName(r)}</b><span>${Math.round(r)}/100</span></div><i><em style="width:${r}%"></em></i><p>Customers pay ${Math.round(Biz.mult() * 100)}% of the usual price.</p></div>`; },
   /* ---- the working day ---- */
   update(dt) {
-    if (!S || G.sandbox || G.mode === 'menu' || G.crash) return; const b = Biz.b; b.clock += dt / ECON.daySecs; b.T = (b.T || 0) + dt; if (b.clock >= 1) Biz.newDay(); Biz.ride(dt); Crew.update(dt);
+    if (!S || G.sandbox || G.mode === 'menu' || G.crash) return; const b = Biz.b; b.clock += dt / ECON.daySecs; b.T = (b.T || 0) + dt; if (b.clock >= 1) Biz.newDay(); Biz.ride(dt); Crew.update(dt); Sis.update(dt);
   },
   bills() { const b = Biz.b, f = G.ship.p.fare, spare = Object.keys(S.own).filter(i => +i !== S.act).reduce((a, i) => a + PLANES[i].fare * ECON.spare, 0), loan = b.loan ? Math.min(b.loan, Math.max(20, Math.round(b.base * .08))) : 0; return [['Insurance', Math.round(f * ECON.insurance * (b.claims ? 2 : 1))], ['Hangar rent and parking', Math.round(f * ECON.hangar + spare)], ['Loan payment', loan]].filter(x => x[1]); },
   newDay() {
-    Crew.day(); const b = Biz.b; b.loan = Math.round(b.loan * (1 + ECON.interest)); const L = Biz.bills(), due = L.reduce((a, x) => a + x[1], 0), lp = L.find(x => x[0] === 'Loan payment')?.[1] || 0; b.day++; b.clock = 0; if (b.claims) b.claims--;
+    Crew.day(); Sis.day(); const b = Biz.b; b.loan = Math.round(b.loan * (1 + ECON.interest)); const L = Biz.bills(), due = L.reduce((a, x) => a + x[1], 0), lp = L.find(x => x[0] === 'Loan payment')?.[1] || 0; b.day++; b.clock = 0; if (b.claims) b.claims--;
     if (S.cash >= due) { b.loan -= lp; Game.pay(-due); L.forEach(x => Biz.log(x[0], -x[1])); UI.toast(`Day ${b.day}: bills paid, ${fmt(due)}`); }
     else { const short = due - S.cash; Biz.log('Daily bills, part unpaid', -S.cash); S.cash = 0; b.loan += Math.max(0, short - lp); b.base = Math.max(b.base, b.loan); Biz.rep(-1, 'unpaid bills'); UI.toast(`Day ${b.day}: you could not pay ${fmt(short)} of your bills`, 'bad'); SFX.bad(); }
     if (!b.loan) b.base = 0; UI.cash(); Game.save();

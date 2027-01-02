@@ -1,6 +1,6 @@
 'use strict';
 /* Game data: planes, islands, airports, missions, economy numbers. Everything tunable lives here. */
-const VERSION = 'Version 5.22.00';
+const VERSION = 'Version 5.23.00';
 /* Plane types. A contract asks for one of these, or for one exact plane. */
 const TYPES = { prop: ['Light props', 'light prop'], bush: ['Bush and utility', 'bush or utility plane'], sea: ['Seaplanes', 'seaplane'], reg: ['Regional airliners', 'regional airliner'], biz: ['Private jets', 'private jet'], big: ['Large passenger', 'large passenger plane'], cargo: ['Cargo haulers', 'cargo hauler'], mil: ['Military', 'military plane'], heli: ['Helicopters', 'helicopter'] };
 

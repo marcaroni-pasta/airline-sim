@@ -362,3 +362,5 @@ label{font:700 17px var(--head);display:block;margin:12px 0 5px}
 @media(orientation:landscape) and (max-height:480px){.map>.wmbox canvas{aspect-ratio:auto;height:calc(100dvh - 126px)}.wmbox button{min-height:36px;padding:4px 9px;font-size:15px}.nx{padding:8px 12px 10px}.nx h3{font-size:22px;margin-bottom:4px}.nx p{margin:5px 0}.nx button{min-height:42px}}
 @media(orientation:landscape) and (max-height:350px){.nx small{display:none}.nx{padding:5px 12px 8px}.nxs{margin-bottom:4px}}
 #quick #b-land{background:#1d6fb8}#quick #b-land.on{background:#2c7a3f}.touch.mini #quick #b-land{background:#1d6fb8e6}.touch.mini #quick #b-land.on{background:#2c7a3f}
+/* the sister airline */
+.sis .two{gap:12px 28px}.sis .two .go{background:var(--c2);color:var(--i2,#10202c)}.sis .two button{display:block;text-align:center}.sis .li button{background:#dfe9f0}.sis>header>div{flex:1}.sis .pos{color:#1c7a38}@media(max-width:700px){.sis .li{flex-wrap:wrap}.sis .li>div{flex:1 0 100%}}

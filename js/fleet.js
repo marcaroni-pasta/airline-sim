@@ -9,7 +9,7 @@ const Fleet = {
   num: i => Math.round((+i - Math.floor(+i)) * 100),
   /* all planes of this type that you own, first one first */
   of: (t, s = S) => { t = Fleet.type(t); const L = []; for (let k = 0; k < Fleet.MAX; k++) if (s.own[Fleet.key(t, k)]) L.push(Fleet.key(t, k)); return L; },
-  count: t => Fleet.of(t).length, types: () => new Set(Biz.owned().map(Fleet.type)).size, full: t => Fleet.of(t).some(i => Game.full(S.own[i])),
+  count: t => Fleet.of(t).length, types: () => new Set([...Biz.owned(), ...Sis.gave().map(o => o.t)].map(Fleet.type)).size, full: t => Fleet.of(t).some(i => Game.full(S.own[i])),
   next(t) { t = Fleet.type(t); for (let k = 0; k < Fleet.MAX; k++) if (!S.own[Fleet.key(t, k)]) return Fleet.key(t, k); return -1; },
   /* what this plane is called: its own name, or the type, with a number if there are several */
   nm(i) { const p = PLANES[i], o = S.own[i]; if (!p) return ''; if (o?.nm) return `${o.nm} (${p.n})`; if (!o || G.sandbox) return p.n; const L = Fleet.of(i); return L.length > 1 ? `${p.n}, no. ${L.indexOf(+i) + 1}` : p.n; },

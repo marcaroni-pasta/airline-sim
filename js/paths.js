@@ -14,20 +14,20 @@ const PATHS = {
 const Path = {
   of: i => Object.keys(PATHS).find(k => PATHS[k].L.includes(i)) || 'air',
   cur() { if (S.path && PATHS[S.path]) return S.path; const L = Biz.owned().filter(i => i); return L.length ? Path.of(L.sort((a, b) => PLANES[b].price - PLANES[a].price)[0]) : 'air'; },
-  done: i => Fleet.full(i) || !!S.sold?.[i],
+  done: i => Fleet.full(i) || Sis.full(i) || !!S.sold?.[i],
   /* what to do next to get plane i: { buy } or { up: the owned plane to finish first } */
   way(i) {
-    const M = {}, cost = j => { if (M[j]) return M[j]; const p = PLANES[j], o = S.own[j]; if (o) return M[j] = { c: [0, 1, 2, 3].reduce((a, k) => { for (let s = o.s[k]; s < MAX_STAR; s++) a += upCost(p, s); return a; }, 0), up: j }; if (Game.ready(j)) return M[j] = { c: p.price + p.upTotal, buy: j }; M[j] = { c: 1e15 }; const L = FROM[j].map(q => [cost(q), q]).sort((x, y) => x[0].c - y[0].c)[0]; return M[j] = { ...L[0], c: L[0].c + p.price + p.upTotal, for: L[0].up === L[1] ? j : L[0].for }; };
+    const M = {}, cost = j => { if (M[j]) return M[j]; const p = PLANES[j], o = S.own[j] || Sis.gave(j)[0]; if (o) return M[j] = { c: [0, 1, 2, 3].reduce((a, k) => { for (let s = o.s[k]; s < MAX_STAR; s++) a += upCost(p, s); return a; }, 0), up: j }; if (Game.ready(j)) return M[j] = { c: p.price + p.upTotal, buy: j }; M[j] = { c: 1e15 }; const L = FROM[j].map(q => [cost(q), q]).sort((x, y) => x[0].c - y[0].c)[0]; return M[j] = { ...L[0], c: L[0].c + p.price + p.upTotal, for: L[0].up === L[1] ? j : L[0].for }; };
     return cost(i);
   },
-  goal(k = Path.cur()) { const i = PATHS[k].L.find(i => !S.own[i] && !S.sold?.[i]) ?? PATHS[k].L.find(i => !S.own[i]); return i == null ? null : { ...Path.way(i), top: i }; },
+  goal(k = Path.cur()) { const i = PATHS[k].L.find(i => !S.own[i] && !S.sold?.[i] && !Sis.gave(i).length) ?? PATHS[k].L.find(i => !S.own[i]); return i == null ? null : { ...Path.way(i), top: i }; },
   /* the plane the shop shows: next on the path, or the cheapest one you do not have */
   want() { const g = Path.goal(), i = g?.buy ?? g?.for; if (i != null) return i; const L = PLANES.filter(p => !S.own[p.i]).sort((a, b) => Game.ready(b.i) - Game.ready(a.i) || a.price - b.price); return L.length ? L[0].i : -1; },
   near: () => PLANES.filter(p => !S.own[p.i] && (Game.ready(p.i) || FROM[p.i]?.some(j => S.own[j]))),
   set(k) { S.path = k; for (const a in Biz.b.boards || {}) Biz.b.boards[a].next = Math.min(Biz.b.boards[a].next, Biz.b.T); SFX.stamp(); Game.save(); },
   bar() {
     const k = Path.cur(), g = Path.goal(k), P = PATHS[k], n = P.L.filter(i => S.own[i]).length; if (!g) return `<div class="rep"><div><b>${P.n}</b><span>${n}/${P.L.length}</span></div><i><em style="width:100%"></em></i><p>Path complete. Choose another one.</p></div>`;
-    if (g.up != null) { const q = PLANES[g.up], s = S.own[g.up].s.reduce((a, b) => a + b); return `<div class="rep"><div><b>Next: ${esc(PLANES[g.for].n)}</b><span>${s}/12 stars</span></div><i><em style="width:${s / 12 * 100}%"></em></i><p>${P.n}. First upgrade your ${esc(q.n)} fully.</p></div>`; }
+    if (g.up != null) { const q = PLANES[g.up], at = !S.own[g.up], s = (S.own[g.up] || Sis.gave(g.up)[0]).s.reduce((a, b) => a + b); return `<div class="rep"><div><b>Next: ${esc(PLANES[g.for].n)}</b><span>${s}/12 stars</span></div><i><em style="width:${s / 12 * 100}%"></em></i><p>${P.n}. First upgrade ${at ? `the ${esc(q.n)} at ${esc(S.sis.n)}` : `your ${esc(q.n)}`} fully.</p></div>`; }
     const c = Game.price(g.buy); return `<div class="rep"><div><b>Next: ${esc(PLANES[g.buy].n)}</b><span>${fmt(Math.min(S.cash, c))} of ${fmt(c)}</span></div><i><em style="width:${Math.min(100, S.cash / c * 100)}%"></em></i><p>${P.n}${g.buy === g.top ? '' : `, on the way to the ${esc(PLANES[g.top].n)}`}.</p></div>`;
   },
   from: i => { const F = FROM[i] || [], N = F.map(j => esc(PLANES[j].n)); return N.length > 1 ? N.slice(0, -1).join(', ') + ' or ' + N[N.length - 1] : N[0] || ''; }
